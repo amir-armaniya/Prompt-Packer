@@ -1,0 +1,24 @@
+{
+  "name": "prompt-packer-mcp",
+  "version": "2.0.0",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": {
+    "prompt-packer-mcp": "./src/server.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "keywords": ["mcp", "prompt", "optimizer", "ai", "claude", "cline", "codex", "code-generation", "prompt-engineering"],
+  "author": "",
+  "license": "MIT",
+  "description": "Paid MCP Server for AI Prompt Optimization with Multi-Provider Support and Prompt Library. Works with Claude Code, Cline, Codex, MiMo Code, and all MCP-compatible tools.",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.22.4"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

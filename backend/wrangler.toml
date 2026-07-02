@@ -1,0 +1,31 @@
+name = "prompt-packer-api"
+main = "src/index.js"
+compatibility_date = "2024-01-01"
+
+[vars]
+ENVIRONMENT = "production"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# AI Provider Configuration
+# Set via: npx wrangler secret put <VARIABLE_NAME>
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Required: Your API key
+# AI_API_KEY = "your-api-key-here"
+
+# Optional: Custom base URL (default: https://api.deepseek.com)
+# AI_BASE_URL = "https://api.deepseek.com"
+
+# Optional: Override models per tier
+# AI_MODEL_FREE = "deepseek-v4-flash"
+# AI_MODEL_STARTER = "deepseek-v4-flash"
+# AI_MODEL_PRO = "deepseek-v4-flash"
+# AI_MODEL_TEAM = "deepseek-v4-pro"
+
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "114c6a59e4834e479fa17447c288bcd8"
+
+[[kv_namespaces]]
+binding = "USAGE"
+id = "e56d476f31b44aa1a450f7d04cf38e6d"

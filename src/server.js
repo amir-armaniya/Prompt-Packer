@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 
 /**
- * Prompt Packer MCP Server v2
- * Paid AI prompt optimization with multi-provider support and prompt library.
- * Works with Claude Code, Cline, Codex, MiMo Code, and all MCP-compatible tools.
+ * Prompt Packer MCP Server
+ * 
+ * This is a THIN CLIENT. All intelligence lives on the server.
+ * The MCP server just passes prompts to the API and returns results.
+ * 
+ * Free tier: 3 optimizations total (not per day)
+ * Paid tiers: Monthly subscription via promptpacker.com
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { optimizePrompt, checkUsageLimit } from './optimizer.js';
-import { validateLicense } from './auth/validator.js';
-import { savePrompt, listPrompts, searchPrompts, deletePrompt, getStats } from './library/store.js';
-import { listTemplates } from './library/templates.js';
-import { getActiveProviderName, setActiveProvider, listProviders } from './providers/index.js';
+import { callOptimize, callValidate, callBatchOptimize, callGetTemplates } from './client.js';
+import { savePrompt, listPrompts, searchPrompts, deletePrompt, getStats } from './library.js';
 import { config } from './config.js';
 
 const server = new McpServer({
@@ -25,57 +26,66 @@ const server = new McpServer({
 
 server.tool(
   'optimize',
-  'Optimize a prompt using AI. Transforms brief/vague prompts into detailed, structured prompts for better AI results.',
+  'Optimize a prompt using AI. Transforms brief prompts into detailed, structured ones for better results.',
   {
     prompt: z.string().describe('The prompt to optimize'),
-    template: z.enum(['codeGeneration', 'debugging', 'documentation', 'refactoring', 'architecture', 'general'])
+    template: z.enum(['auto', 'code', 'debug', 'docs', 'refactor', 'arch', 'general'])
       .optional()
-      .describe('Optimization template (default: auto-detect)'),
-    provider: z.enum(['openai', 'anthropic', 'gemini', 'local'])
-      .optional()
-      .describe('AI provider to use (default: configured provider)'),
-    apiKey: z.string().optional().describe('Your Prompt Packer license key for paid features'),
+      .describe('Template type (default: auto-detect)'),
+    apiKey: z.string().optional().describe('Your license key from promptpacker.com'),
   },
-  async ({ prompt, template, provider, apiKey }) => {
-    const licenseKey = apiKey || config.apiKey;
-    const licenseInfo = await validateLicense(licenseKey);
-
-    // Auto-detect template if not specified
-    let tmpl = template;
-    if (!tmpl) {
-      const lower = prompt.toLowerCase();
-      if (lower.includes('bug') || lower.includes('error') || lower.includes('fix') || lower.includes('debug')) {
-        tmpl = 'debugging';
-      } else if (lower.includes('test') || lower.includes('refactor') || lower.includes('clean')) {
-        tmpl = 'refactoring';
-      } else if (lower.includes('doc') || lower.includes('readme') || lower.includes('comment')) {
-        tmpl = 'documentation';
-      } else if (lower.includes('design') || lower.includes('architect') || lower.includes('system')) {
-        tmpl = 'architecture';
-      } else if (lower.includes('code') || lower.includes('function') || lower.includes('implement') || lower.includes('build') || lower.includes('create')) {
-        tmpl = 'codeGeneration';
-      } else {
-        tmpl = 'general';
-      }
-    }
+  async ({ prompt, template, apiKey }) => {
+    const key = apiKey || config.apiKey;
 
     try {
-      const result = await optimizePrompt({
-        prompt,
-        template: tmpl,
-        provider,
-        licenseInfo,
-      });
+      const result = await callOptimize({ prompt, template: template || 'auto', apiKey: key });
+
+      // Format response
+      const lines = [
+        '✅ Prompt Optimized',
+        '',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        '',
+        '📝 OPTIMIZED PROMPT:',
+        result.optimized,
+        '',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+      ];
+
+      if (result.model) lines.push(`Model: ${result.model}`);
+      if (result.plan) lines.push(`Plan: ${result.plan}`);
+      if (result.remaining !== undefined && result.remaining !== -1) {
+        lines.push(`Remaining: ${result.remaining}`);
+      }
+
+      return { content: [{ type: 'text', text: lines.join('\n') }] };
+    } catch (err) {
+      const msg = err.message || 'Unknown error';
+
+      // Handle quota exceeded
+      if (msg.includes('quota') || msg.includes('limit') || msg.includes('429')) {
+        return {
+          content: [{
+            type: 'text',
+            text: `❌ Daily limit reached.\n\nFree: 3/day | Starter: 150/day | Pro: 500/day | Team: 1000/day\n\nUpgrade at: https://promptpacker.com`,
+          }],
+          isError: true,
+        };
+      }
+
+      // Handle no API key configured
+      if (msg.includes('401') || msg.includes('unauthorized') || msg.includes('invalid')) {
+        return {
+          content: [{
+            type: 'text',
+            text: `❌ Invalid or missing API key.\n\nGet your key at: https://promptpacker.com\n\nThen set:\nPROMPT_PACKER_API_KEY=pp_xxx`,
+          }],
+          isError: true,
+        };
+      }
 
       return {
-        content: [{
-          type: 'text',
-          text: formatOptimizeResult(result, prompt),
-        }],
-      };
-    } catch (err) {
-      return {
-        content: [{ type: 'text', text: `Optimization failed: ${err.message}` }],
+        content: [{ type: 'text', text: `❌ Error: ${msg}` }],
         isError: true,
       };
     }
@@ -86,16 +96,16 @@ server.tool(
   'save_prompt',
   'Save an optimized prompt to your local library for reuse.',
   {
-    title: z.string().describe('A short title for this prompt'),
-    original: z.string().describe('The original prompt'),
-    optimized: z.string().describe('The optimized prompt'),
+    title: z.string().describe('Short title'),
+    original: z.string().describe('Original prompt'),
+    optimized: z.string().describe('Optimized prompt'),
     template: z.string().optional().describe('Template used'),
-    tags: z.array(z.string()).optional().describe('Tags for organization'),
+    tags: z.array(z.string()).optional().describe('Tags'),
   },
   async ({ title, original, optimized, template, tags }) => {
     const saved = savePrompt({ title, original, optimized, template, tags });
     return {
-      content: [{ type: 'text', text: `Prompt saved with ID: ${saved.id}\nTitle: ${saved.title}` }],
+      content: [{ type: 'text', text: `Saved: "${saved.title}" (ID: ${saved.id.slice(0, 8)})` }],
     };
   }
 );
@@ -106,153 +116,120 @@ server.tool(
   {
     tag: z.string().optional().describe('Filter by tag'),
     template: z.string().optional().describe('Filter by template'),
-    limit: z.number().optional().describe('Max results (default: 50)'),
+    limit: z.number().optional().describe('Max results'),
   },
   async ({ tag, template, limit }) => {
     const result = listPrompts({ tag, template, limit });
     if (result.prompts.length === 0) {
-      return { content: [{ type: 'text', text: 'No prompts found in library.' }] };
+      return { content: [{ type: 'text', text: 'Library is empty.' }] };
     }
-    const lines = result.prompts.map((p) => {
-      return `[${p.id.slice(0, 8)}] ${p.title}\n  Template: ${p.template} | Tags: ${p.tags.join(', ') || 'none'} | Uses: ${p.useCount}\n  Original: ${p.original.slice(0, 80)}${p.original.length > 80 ? '...' : ''}`;
-    });
+    const lines = result.prompts.map((p) =>
+      `[${p.id.slice(0, 8)}] ${p.title}\n  Template: ${p.template} | Tags: ${p.tags.join(', ') || '-'}`
+    );
     return {
-      content: [{ type: 'text', text: `Prompt Library (${result.total} total):\n\n${lines.join('\n\n')}` }],
+      content: [{ type: 'text', text: `Library (${result.total}):\n\n${lines.join('\n\n')}` }],
     };
   }
 );
 
 server.tool(
   'search_prompts',
-  'Search your prompt library by keyword.',
-  {
-    query: z.string().describe('Search keyword'),
-  },
+  'Search your prompt library.',
+  { query: z.string().describe('Search keyword') },
   async ({ query }) => {
     const result = searchPrompts(query);
     if (result.prompts.length === 0) {
-      return { content: [{ type: 'text', text: `No prompts matching "${query}".` }] };
+      return { content: [{ type: 'text', text: `No results for "${query}".` }] };
     }
-    const lines = result.prompts.map((p) => {
-      return `[${p.id.slice(0, 8)}] ${p.title}\n  Template: ${p.template} | Uses: ${p.useCount}`;
-    });
+    const lines = result.prompts.map((p) => `[${p.id.slice(0, 8)}] ${p.title}`);
     return {
-      content: [{ type: 'text', text: `Search results for "${query}" (${result.total}):\n\n${lines.join('\n\n')}` }],
+      content: [{ type: 'text', text: `Results for "${query}" (${result.total}):\n${lines.join('\n')}` }],
     };
   }
 );
 
 server.tool(
   'delete_prompt',
-  'Delete a prompt from your library by ID.',
-  {
-    id: z.string().describe('Prompt ID (first 8 chars or full UUID)'),
-  },
+  'Delete a prompt from your library.',
+  { id: z.string().describe('Prompt ID (first 8 chars or full UUID)') },
   async ({ id }) => {
     const deleted = deletePrompt(id);
     return {
-      content: [{ type: 'text', text: deleted ? `Prompt ${id} deleted.` : `Prompt ${id} not found.` }],
+      content: [{ type: 'text', text: deleted ? `Deleted: ${id}` : `Not found: ${id}` }],
     };
   }
 );
 
 server.tool(
   'get_library_stats',
-  'Get usage statistics for your prompt library.',
+  'Get your prompt library stats.',
   {},
   async () => {
     const stats = getStats();
-    const lines = [
-      `Total prompts: ${stats.totalPrompts}`,
-      `Total optimized: ${stats.totalOptimized}`,
-      `Favorite template: ${stats.favoriteTemplate || 'none'}`,
-    ];
-    if (stats.topTags.length > 0) {
-      lines.push(`Top tags: ${stats.topTags.map((t) => `${t.tag}(${t.count})`).join(', ')}`);
-    }
-    return { content: [{ type: 'text', text: lines.join('\n') }] };
+    return {
+      content: [{ type: 'text', text: `Prompts: ${stats.totalPrompts} | Optimized: ${stats.totalOptimized}` }],
+    };
   }
 );
 
 server.tool(
   'batch_optimize',
-  'Optimize multiple prompts at once (Pro/Team plan required).',
+  'Optimize multiple prompts (requires paid plan).',
   {
-    prompts: z.array(z.string()).describe('Array of prompts to optimize'),
-    template: z.enum(['codeGeneration', 'debugging', 'documentation', 'refactoring', 'architecture', 'general'])
-      .optional()
-      .describe('Template to use for all prompts'),
+    prompts: z.array(z.string()).describe('Prompts to optimize'),
+    template: z.enum(['auto', 'code', 'debug', 'docs', 'refactor', 'arch', 'general']).optional(),
     apiKey: z.string().optional().describe('Your license key'),
   },
   async ({ prompts, template, apiKey }) => {
-    const licenseKey = apiKey || config.apiKey;
-    const licenseInfo = await validateLicense(licenseKey);
-    if (licenseInfo.plan === 'free') {
+    const key = apiKey || config.apiKey;
+    try {
+      const result = await callBatchOptimize({ prompts, template, apiKey: key });
+      const lines = result.results.map((r, i) =>
+        r.success
+          ? `--- ${i + 1} ---\nOriginal: ${r.original}\nOptimized:\n${r.optimized}`
+          : `--- ${i + 1} ---\nOriginal: ${r.original}\nError: ${r.error}`
+      );
       return {
-        content: [{ type: 'text', text: 'Batch optimization requires Pro or Team plan. Upgrade at https://promptpacker.com' }],
+        content: [{ type: 'text', text: `Batch (${result.results.filter((r) => r.success).length}/${result.results.length}):\n\n${lines.join('\n\n')}` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `❌ ${err.message}\n\nUpgrade: https://promptpacker.com` }],
         isError: true,
       };
     }
-
-    const results = [];
-    for (const p of prompts) {
-      try {
-        const result = await optimizePrompt({ prompt: p, template, licenseInfo });
-        results.push({ original: p, optimized: result.optimized, success: true });
-      } catch (err) {
-        results.push({ original: p, error: err.message, success: false });
-      }
-    }
-
-    const output = results.map((r, i) => {
-      if (r.success) {
-        return `--- Prompt ${i + 1} ---\nOriginal: ${r.original}\nOptimized:\n${r.optimized}`;
-      }
-      return `--- Prompt ${i + 1} ---\nOriginal: ${r.original}\nError: ${r.error}`;
-    }).join('\n\n');
-
-    return { content: [{ type: 'text', text: `Batch Optimization (${results.filter((r) => r.success).length}/${results.length} succeeded):\n\n${output}` }] };
   }
 );
 
 server.tool(
   'get_templates',
-  'List all available optimization templates.',
+  'List available templates.',
   {},
   async () => {
-    const templates = listTemplates();
-    const lines = templates.map((t) => `• ${t.id}: ${t.name} — ${t.description}`);
-    return { content: [{ type: 'text', text: `Available templates:\n\n${lines.join('\n')}` }] };
-  }
-);
-
-server.tool(
-  'set_provider',
-  'Switch the active AI provider.',
-  {
-    provider: z.enum(['openai', 'anthropic', 'gemini', 'local']).describe('Provider to activate'),
-  },
-  async ({ provider }) => {
-    setActiveProvider(provider);
-    return { content: [{ type: 'text', text: `Active provider set to: ${provider}` }] };
+    const key = config.apiKey;
+    const result = await callGetTemplates(key);
+    const lines = result.templates.map((t) => `• ${t.id}: ${t.name} — ${t.description}`);
+    return { content: [{ type: 'text', text: `Templates:\n\n${lines.join('\n')}` }] };
   }
 );
 
 server.tool(
   'check_license',
-  'Check your license status and usage.',
-  {
-    apiKey: z.string().optional().describe('License key to check'),
-  },
+  'Check your license status and daily usage.',
+  { apiKey: z.string().optional() },
   async ({ apiKey }) => {
-    const licenseKey = apiKey || config.apiKey;
-    const result = await validateLicense(licenseKey);
+    const key = apiKey || config.apiKey;
+    const result = await callValidate(key);
+    const limits = { free: 3, starter: 150, pro: 500, team: 1000 };
+    const dailyLimit = limits[result.plan] || 3;
     const lines = [
+      `Plan: ${result.plan || 'none'}`,
       `Valid: ${result.valid}`,
-      `Plan: ${result.plan}`,
-      result.remaining === -1 ? 'Usage: Unlimited' : `Remaining today: ${result.remaining}`,
-      `Source: ${result.source}`,
-    ];
+      `Daily limit: ${dailyLimit}/day`,
+      `Used today: ${result.usedToday || 0}`,
+      `Remaining: ${result.remaining ?? dailyLimit}`,
+      result.resetAt ? `Resets at: ${result.resetAt}` : '',
+    ].filter(Boolean);
     return { content: [{ type: 'text', text: lines.join('\n') }] };
   }
 );
@@ -264,25 +241,16 @@ server.prompt('quick-optimize', 'Quickly optimize any prompt', [
 ], ({ prompt }) => ({
   messages: [{
     role: 'user',
-    content: { type: 'text', text: `Optimize this prompt for better AI results:\n\n${prompt}` },
+    content: { type: 'text', text: `Optimize this prompt:\n\n${prompt}` },
   }],
 }));
 
-server.prompt('code-optimize', 'Optimize a prompt for code generation', [
-  { name: 'prompt', description: 'The code-related prompt to optimize', required: true },
+server.prompt('code-optimize', 'Optimize for code generation', [
+  { name: 'prompt', description: 'The code prompt', required: true },
 ], ({ prompt }) => ({
   messages: [{
     role: 'user',
-    content: { type: 'text', text: `Optimize this prompt specifically for code generation:\n\n${prompt}` },
-  }],
-}));
-
-server.prompt('debug-optimize', 'Optimize a prompt for debugging', [
-  { name: 'prompt', description: 'The debugging prompt to optimize', required: true },
-], ({ prompt }) => ({
-  messages: [{
-    role: 'user',
-    content: { type: 'text', text: `Optimize this prompt specifically for debugging:\n\n${prompt}` },
+    content: { type: 'text', text: `Optimize this for code generation:\n\n${prompt}` },
   }],
 }));
 
@@ -310,33 +278,16 @@ server.resource('stats', 'prompt-packer://stats', async (uri) => {
   };
 });
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-function formatOptimizeResult(result, original) {
-  return `✅ Prompt Optimized
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-📝 OPTIMIZED PROMPT:
-${result.optimized}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Template: ${result.template}
-Provider: ${result.provider}
-Model: ${result.model}
-Plan: ${result.plan}${result.remaining !== -1 ? `\nRemaining today: ${result.remaining}` : '\nUsage: Unlimited'}`;
-}
-
 // ── Start ──────────────────────────────────────────────────────────────────
 
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error('Prompt Packer MCP Server v2.0 started');
+  console.error('Prompt Packer MCP Server started');
+  console.error(`API: ${config.apiUrl}`);
 }
 
 main().catch((err) => {
-  console.error('Fatal error:', err);
+  console.error('Fatal:', err);
   process.exit(1);
 });

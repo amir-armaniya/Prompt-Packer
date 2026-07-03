@@ -1,0 +1,4 @@
+curl -X POST https://prompt-packer-api.amirarmaniya.workers.dev/api/admin/create \
+  -H "Content-Type: application/json" \
+  -H "X-Admin-Key: PromptPacker2024!" \
+  -d '{"email": "ایمیل-مشتری@example.com", "plan": "starter"}'

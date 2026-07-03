@@ -14,7 +14,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+      'Access-Control-Allow-Headers': 'Content-Type, X-API-Key, X-Admin-Key',
     };
 
     if (method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -38,6 +38,16 @@ export default {
       // GET /api/templates - List templates
       if (path === '/api/templates' && method === 'GET') {
         return await handleTemplates(request, env, cors);
+      }
+
+      // POST /api/admin/create - Create license (protected)
+      if (path === '/api/admin/create' && method === 'POST') {
+        return await handleCreateLicense(request, env, cors);
+      }
+
+      // POST /api/telegram/webhook - Telegram bot
+      if (path === '/api/telegram/webhook' && method === 'POST') {
+        return await handleTelegramWebhook(request, env, cors);
       }
 
       // GET /api/health
@@ -305,6 +315,52 @@ async function handleTemplates(request, env, cors) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🔑 ADMIN: Create License (Protected)
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function handleCreateLicense(request, env, cors) {
+  // Protected endpoint - requires admin key
+  const adminKey = request.headers.get('X-Admin-Key');
+  if (adminKey !== env.ADMIN_KEY) {
+    return json(cors, { error: 'Unauthorized' }, 403);
+  }
+
+  const { email, plan } = await request.json();
+  if (!email || !plan) {
+    return json(cors, { error: 'Missing email or plan' }, 400);
+  }
+
+  const validPlans = ['starter', 'pro', 'team'];
+  if (!validPlans.includes(plan)) {
+    return json(cors, { error: 'Invalid plan. Use: starter, pro, team' }, 400);
+  }
+
+  // Generate API key
+  const prefix = { starter: 'pp_start', pro: 'pp_pro', team: 'pp_team' };
+  const random = Math.random().toString(36).slice(2, 10);
+  const apiKey = `${prefix[plan]}_${random}`;
+
+  // Store in KV
+  const license = {
+    apiKey,
+    email,
+    plan,
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+
+  await env.LICENSES.put(apiKey, JSON.stringify(license));
+
+  return json(cors, {
+    success: true,
+    apiKey,
+    plan,
+    email,
+    expiresAt: license.expiresAt,
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🔐 LICENSE & USAGE (Daily Limits)
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -421,5 +477,156 @@ function json(headers, body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...headers, 'Content-Type': 'application/json' },
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🤖 TELEGRAM BOT
+// ═══════════════════════════════════════════════════════════════════════════
+
+const TELEGRAM_OWNER_ID = '81566526';
+
+async function handleTelegramWebhook(request, env, cors) {
+  const update = await request.json();
+  const msg = update.message;
+
+  if (!msg || !msg.text) return json(cors, { ok: true });
+
+  const chatId = String(msg.chat.id);
+  const text = msg.text.trim();
+  const userId = String(msg.from.id);
+
+  // Only owner can use admin commands
+  if (userId !== TELEGRAM_OWNER_ID) {
+    await sendTelegram(env, chatId, 'Access denied.');
+    return json(cors, { ok: true });
+  }
+
+  const [command, ...args] = text.split(' ');
+
+  switch (command) {
+    case '/start':
+      await sendTelegram(env, chatId,
+        'Prompt Packer Admin Bot\n\n' +
+        'Commands:\n' +
+        '/create <email> <plan> - Create license\n' +
+        '/list - List all licenses\n' +
+        '/check <key> - Check license\n' +
+        '/help - Show this menu\n\n' +
+        'Plans: starter, pro, team'
+      );
+      break;
+
+    case '/help':
+      await sendTelegram(env, chatId,
+        'Commands:\n\n' +
+        '/create customer@email.com starter\n' +
+        '/create customer@email.com pro\n' +
+        '/create customer@email.com team\n\n' +
+        '/list - Show all licenses\n' +
+        '/check pp_start_xxx - Check a key'
+      );
+      break;
+
+    case '/create': {
+      const [email, plan] = args;
+      if (!email || !plan) {
+        await sendTelegram(env, chatId, 'Usage: /create email plan\nExample: /create user@gmail.com starter');
+        break;
+      }
+      if (!['starter', 'pro', 'team'].includes(plan)) {
+        await sendTelegram(env, chatId, 'Invalid plan. Use: starter, pro, team');
+        break;
+      }
+
+      // Create license via internal function
+      const prefix = { starter: 'pp_start', pro: 'pp_pro', team: 'pp_team' };
+      const random = Math.random().toString(36).slice(2, 10);
+      const apiKey = `${prefix[plan]}_${random}`;
+
+      const license = {
+        apiKey,
+        email,
+        plan,
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      };
+
+      await env.LICENSES.put(apiKey, JSON.stringify(license));
+
+      await sendTelegram(env, chatId,
+        'License created!\n\n' +
+        `Key: ${apiKey}\n` +
+        `Plan: ${plan}\n` +
+        `Email: ${email}\n` +
+        `Expires: ${license.expiresAt}\n\n` +
+        `Send to customer:\n\n` +
+        `Your API key: ${apiKey}\n` +
+        'Use: npm install -g prompt-packer-mcp'
+      );
+      break;
+    }
+
+    case '/list': {
+      const keys = await env.LICENSES.list();
+      if (keys.keys.length === 0) {
+        await sendTelegram(env, chatId, 'No licenses found.');
+        break;
+      }
+
+      let list = 'All licenses:\n\n';
+      for (const k of keys.keys.slice(0, 20)) {
+        const lic = await env.LICENSES.get(k.name, { type: 'json' });
+        if (lic) {
+          const expired = new Date(lic.expiresAt) < new Date();
+          list += `${expired ? 'EXPIRED' : 'ACTIVE'} | ${lic.plan} | ${lic.email}\nKey: ${lic.apiKey}\n\n`;
+        }
+      }
+      await sendTelegram(env, chatId, list);
+      break;
+    }
+
+    case '/check': {
+      const key = args[0];
+      if (!key) {
+        await sendTelegram(env, chatId, 'Usage: /check pp_start_xxx');
+        break;
+      }
+      const lic = await env.LICENSES.get(key, { type: 'json' });
+      if (!lic) {
+        await sendTelegram(env, chatId, 'License not found.');
+        break;
+      }
+      const expired = new Date(lic.expiresAt) < new Date();
+      const day = new Date().toISOString().slice(0, 10);
+      const usage = parseInt(await env.USAGE.get(`${lic.plan}:${day}`) || '0');
+      const limits = { starter: 150, pro: 500, team: 1000 };
+
+      await sendTelegram(env, chatId,
+        `Key: ${lic.apiKey}\n` +
+        `Plan: ${lic.plan}\n` +
+        `Email: ${lic.email}\n` +
+        `Status: ${expired ? 'EXPIRED' : 'ACTIVE'}\n` +
+        `Expires: ${lic.expiresAt}\n` +
+        `Used today: ${usage}/${limits[lic.plan] || 0}`
+      );
+      break;
+    }
+
+    default:
+      await sendTelegram(env, chatId, 'Unknown command. Use /help');
+  }
+
+  return json(cors, { ok: true });
+}
+
+async function sendTelegram(env, chatId, text) {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text }),
   });
 }

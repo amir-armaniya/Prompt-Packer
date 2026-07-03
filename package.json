@@ -14,6 +14,11 @@
   "author": "",
   "license": "MIT",
   "description": "Paid MCP Server for AI Prompt Optimization with Multi-Provider Support and Prompt Library. Works with Claude Code, Cline, Codex, MiMo Code, and all MCP-compatible tools.",
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "zod": "^3.22.4"

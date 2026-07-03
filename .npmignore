@@ -1,0 +1,21 @@
+# Backend (server-side, not published)
+backend/
+
+# Documentation (not needed in package)
+ARCHITECTURE.md
+FINAL_PRICING.md
+MODEL_COMPARISON.md
+TOKEN_ANALYSIS.md
+SELLING_GUIDE.md
+README-FA.md
+
+# Scripts
+sell.sh
+Start
+
+# Config files
+.mimocode/
+.git/
+.gitattributes
+.gitignore
+node_modules/

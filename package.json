@@ -1,6 +1,6 @@
 {
   "name": "prompt-packer-mcp",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "main": "src/server.js",
   "bin": {
@@ -10,10 +10,34 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
-  "keywords": ["mcp", "prompt", "optimizer", "ai", "claude", "cline", "codex", "code-generation", "prompt-engineering"],
-  "author": "",
+  "keywords": [
+    "mcp",
+    "prompt",
+    "optimizer",
+    "ai",
+    "claude",
+    "cline",
+    "cursor",
+    "codex",
+    "mimo",
+    "code-generation",
+    "prompt-engineering",
+    "llm",
+    "chatgpt",
+    "anthropic",
+    "deepseek"
+  ],
+  "author": "Amir Armaniya",
   "license": "MIT",
-  "description": "Paid MCP Server for AI Prompt Optimization with Multi-Provider Support and Prompt Library. Works with Claude Code, Cline, Codex, MiMo Code, and all MCP-compatible tools.",
+  "description": "AI-powered MCP server for prompt optimization. Transforms vague prompts into detailed, structured ones. Works with Claude Code, Cline, Cursor, MiMo Code, and all MCP-compatible tools.",
+  "homepage": "https://github.com/amir-armaniya/Prompt-Packer-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/amir-armaniya/Prompt-Packer-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/amir-armaniya/Prompt-Packer-mcp/issues"
+  },
   "files": [
     "src/",
     "README.md",

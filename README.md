@@ -1,27 +1,58 @@
 # Prompt Packer MCP
 
-> AI-powered prompt optimization MCP server. Works with Claude Code, Cline, Codex, MiMo Code, and all MCP-compatible tools.
+> AI-powered prompt optimization MCP server. Transform vague prompts into detailed, structured ones.
 
-Type a few words, get a detailed, structured prompt optimized for your AI model.
+[![npm version](https://img.shields.io/npm/v/prompt-packer-mcp.svg)](https://www.npmjs.com/package/prompt-packer-mcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+## What it does
+
+Type a few words like "write a login function" and get a production-ready, detailed prompt that includes error handling, security considerations, testing requirements, and more.
+
+```
+Before: "write a login function"
+
+After:  You are a senior software architect. Generate a production-ready 
+        login function with: input validation, bcrypt password hashing, 
+        JWT token generation, rate limiting, SQL injection prevention, 
+        unit tests, integration tests, and comprehensive error handling...
+```
 
 ## Features
 
 - **AI-Powered Optimization** — Transforms vague prompts into detailed, structured ones
 - **6 Templates** — Code Generation, Debugging, Documentation, Refactoring, Architecture, General
-- **Multi-Provider** — OpenAI, Anthropic, Gemini, Local (Ollama/LM Studio)
 - **Prompt Library** — Save, search, and reuse optimized prompts locally
 - **Auto-Detection** — Automatically picks the best template based on your prompt
 - **Batch Processing** — Optimize multiple prompts at once (Pro plan)
+- **Works Everywhere** — Claude Code, Cline, Cursor, MiMo Code, and all MCP-compatible tools
 
 ## Quick Start
 
-### Install
+### 1. Install
 
 ```bash
 npm install -g prompt-packer-mcp
 ```
 
-### Configure with Claude Code
+### 2. Get an API Key
+
+Message our Telegram bot to purchase a plan:
+
+**Telegram:** [@prompt_packer_subscription_bot](https://t.me/prompt_packer_subscription_bot)
+
+| Plan | Price | Optimizations/day |
+|------|-------|-------------------|
+| Free | $0 | 3 |
+| Starter | $9/mo | 150 |
+| Pro | $29/mo | 500 |
+| Team | $149/mo | 1000 |
+
+### 3. Configure
+
+Add to your MCP configuration:
+
+#### Claude Code
 
 Add to `~/.claude/settings.json`:
 
@@ -31,17 +62,16 @@ Add to `~/.claude/settings.json`:
     "prompt-packer": {
       "command": "prompt-packer-mcp",
       "env": {
-        "OPENAI_API_KEY": "sk-your-key-here",
-        "DEFAULT_PROVIDER": "openai"
+        "PROMPT_PACKER_API_KEY": "pp_start_xxxxx"
       }
     }
   }
 }
 ```
 
-### Configure with Cline (VS Code)
+#### Cline (VS Code)
 
-Add to VS Code settings or `.vscode/settings.json`:
+Add to `.vscode/settings.json`:
 
 ```json
 {
@@ -49,14 +79,14 @@ Add to VS Code settings or `.vscode/settings.json`:
     "prompt-packer": {
       "command": "prompt-packer-mcp",
       "env": {
-        "OPENAI_API_KEY": "sk-your-key-here"
+        "PROMPT_PACKER_API_KEY": "pp_start_xxxxx"
       }
     }
   }
 }
 ```
 
-### Configure with Cursor
+#### Cursor
 
 Add to Cursor MCP settings:
 
@@ -66,118 +96,111 @@ Add to Cursor MCP settings:
     "prompt-packer": {
       "command": "prompt-packer-mcp",
       "env": {
-        "OPENAI_API_KEY": "sk-your-key-here"
+        "PROMPT_PACKER_API_KEY": "pp_start_xxxxx"
       }
     }
   }
 }
 ```
 
-## Environment Variables
+#### MiMo Code
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DEFAULT_PROVIDER` | `openai` | AI provider: `openai`, `anthropic`, `gemini`, `local` |
-| `OPENAI_API_KEY` | — | Your OpenAI API key |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Custom OpenAI-compatible endpoint (Groq, Together, etc.) |
-| `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI model name |
-| `ANTHROPIC_API_KEY` | — | Your Anthropic API key |
-| `ANTHROPIC_MODEL` | `claude-3-5-sonnet-20241022` | Anthropic model name |
-| `GEMINI_API_KEY` | — | Your Google Gemini API key |
-| `GEMINI_MODEL` | `gemini-1.5-flash` | Gemini model name |
-| `LOCAL_BASE_URL` | `http://localhost:11434/v1` | Local LLM endpoint |
-| `LOCAL_MODEL` | `llama3` | Local model name |
-| `PROMPT_PACKER_API_KEY` | — | Your Prompt Packer license key |
-| `LIBRARY_PATH` | `~/.prompt-packer/library.json` | Prompt library storage path |
+Add to `~/.mimocode/settings.json`:
 
-## Using Different Providers
-
-### OpenAI (default)
 ```json
-{ "DEFAULT_PROVIDER": "openai", "OPENAI_API_KEY": "sk-xxx" }
+{
+  "mcpServers": {
+    "prompt-packer": {
+      "command": "prompt-packer-mcp",
+      "env": {
+        "PROMPT_PACKER_API_KEY": "pp_start_xxxxx"
+      }
+    }
+  }
+}
 ```
 
-### Anthropic Claude
-```json
-{ "DEFAULT_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": "sk-ant-xxx" }
+### 4. Use
+
+In your AI tool, just type your prompt and the MCP server will optimize it automatically. Or use the `optimize` tool directly:
+
+```
+optimize: "write a login function"
 ```
 
-### Google Gemini
-```json
-{ "DEFAULT_PROVIDER": "gemini", "GEMINI_API_KEY": "xxx" }
-```
-
-### Local (Ollama)
-```json
-{ "DEFAULT_PROVIDER": "local", "LOCAL_BASE_URL": "http://localhost:11434/v1" }
-```
-
-### Groq (fast, cheap)
-```json
-{ "DEFAULT_PROVIDER": "openai", "OPENAI_BASE_URL": "https://api.groq.com/openai/v1", "OPENAI_API_KEY": "gsk_xxx", "OPENAI_MODEL": "llama-3.1-70b-versatile" }
-```
-
-## MCP Tools
+## Available Tools
 
 | Tool | Description | Free | Starter | Pro | Team |
 |------|-------------|------|---------|-----|------|
 | `optimize` | AI prompt optimization | 3/day | 150/day | 500/day | 1000/day |
-| `save_prompt` | Save to library | 3 total | 99 | Unlimited | Unlimited |
-| `list_prompts` | Browse library | 2 popular | Yes | Yes | Yes |
-| `search_prompts` | Search library | No | Yes | Yes | Yes |
-| `delete_prompt` | Remove from library | No | Yes | Yes | Yes |
-| `get_library_stats` | Usage stats | Yes | Yes | Yes | Yes |
-| `batch_optimize` | Multiple prompts | No | Yes | Yes | Yes |
-| `get_templates` | List templates | 4 basic | All | All | All |
-| `check_license` | License status | Yes | Yes | Yes | Yes |
-
-## Pricing
-
-| Plan | Price | Optimize | Save | Features |
-|------|-------|----------|------|----------|
-| Free | $0 | 3/day | 3 total | Basic optimization |
-| Starter | $9/mo | 150/day | 99 | Enhanced prompts |
-| Pro | $29/mo | 500/day | Unlimited | Advanced prompts + examples |
-| Team | $149/mo | 1000/day | Unlimited | Enterprise-grade prompts |
+| `save_prompt` | Save to local library | 3 total | 99 | Unlimited | Unlimited |
+| `list_prompts` | Browse saved prompts | 2 popular | Yes | Yes | Yes |
+| `search_prompts` | Search your library | No | Yes | Yes | Yes |
+| `batch_optimize` | Optimize multiple prompts | No | Yes | Yes | Yes |
+| `get_templates` | List available templates | 4 basic | All | All | All |
+| `check_license` | Check your plan & usage | Yes | Yes | Yes | Yes |
 
 ## Templates
 
-| Template | Use Case |
+| Template | Best for |
 |----------|----------|
-| `codeGeneration` | Building new features, functions, components |
-| `debugging` | Finding and fixing bugs |
-| `documentation` | Writing docs, READMEs, comments |
-| `refactoring` | Improving existing code quality |
-| `architecture` | System design, scalability planning |
+| `auto` | Auto-detect the best template (default) |
+| `code` | Building new features, functions, components |
+| `debug` | Finding and fixing bugs |
+| `docs` | Writing documentation, READMEs |
+| `refactor` | Improving existing code quality |
+| `arch` | System design, scalability planning |
 | `general` | Any other prompt enhancement |
 
-## Pricing & Payment
+## How it works
 
-| Plan | Price | Optimize | Features |
-|------|-------|----------|----------|
-| Free | $0 | 3/day | Basic optimization |
-| Starter | $9/mo | 150/day | Enhanced prompts |
-| Pro | $29/mo | 500/day | Advanced prompts + examples |
-| Team | $149/mo | 1000/day | Enterprise-grade prompts |
+```
+You type: "write a login function"
+         ↓
+Prompt Packer adds: error handling, security, tests, validation
+         ↓
+You get: Production-ready prompt that leaves no room for bad code
+         ↓
+Your AI model produces better results
+```
+
+## Pricing
+
+| Plan | Price | Optimize/day | Save | Features |
+|------|-------|--------------|------|----------|
+| Free | $0 | 3 | 3 total | Basic optimization |
+| Starter | $9/mo | 150 | 99 | All templates, enhanced prompts |
+| Pro | $29/mo | 500 | Unlimited | Advanced prompts + few-shot examples |
+| Team | $149/mo | 1000 | Unlimited | Enterprise-grade + priority support |
 
 ### How to Buy
 
-1. Send USDT (TRC20) to the address below
-2. Contact us on Telegram with your transaction hash
-3. Receive your API key
+1. Open Telegram and message [@prompt_packer_subscription_bot](https://t.me/prompt_packer_subscription_bot)
+2. Click "View Plans & Pricing"
+3. Select your plan
+4. Send USDT (TRC20) to the provided address
+5. Send your transaction hash or payment screenshot
+6. Receive your API key instantly
 
-**USDT (TRC20) Address:**
-```
-TLwwU98WvdTNvPWKhgfcS6dCMxxN7ZnVsi
-```
+## FAQ
 
-**Telegram:** @your_username
+**Do I need my own AI API key?**
+No. The optimization happens on our servers. You only need your Prompt Packer API key.
+
+**What AI model is used?**
+We use DeepSeek for optimal cost and quality. Pro and Team plans get access to advanced models.
+
+**Can I use it without paying?**
+Yes! The free plan gives you 3 optimizations per day.
+
+**Is my data safe?**
+Your prompts are processed and not stored. We don't retain your data after optimization.
 
 ## Local Development
 
 ```bash
-git clone https://github.com/your-username/prompt-packer-mcp.git
-cd prompt-packer-mcp
+git clone https://github.com/amir-armaniya/Prompt-Packer-mcp.git
+cd Prompt-Packer-mcp
 npm install
 npm start
 ```

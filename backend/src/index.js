@@ -485,101 +485,427 @@ function json(headers, body, status = 200) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const TELEGRAM_OWNER_ID = '81566526';
+const USDT_ADDRESS = 'TLwwU98WvdTNvPWKhgfcS6dCMxxN7ZnVsi';
+const PLANS_INFO = {
+  starter: { price: 9, dailyLimit: 150, name: 'Starter', features: '150 optimizations/day, All templates' },
+  pro: { price: 29, dailyLimit: 500, name: 'Pro', features: '500 optimizations/day, Advanced prompts, Priority support' },
+  team: { price: 149, dailyLimit: 1000, name: 'Team', features: '1000 optimizations/day, Enterprise features, Custom templates' },
+};
 
 async function handleTelegramWebhook(request, env, cors) {
   const update = await request.json();
-  const msg = update.message;
 
-  if (!msg || !msg.text) return json(cors, { ok: true });
-
-  const chatId = String(msg.chat.id);
-  const text = msg.text.trim();
-  const userId = String(msg.from.id);
-
-  // Only owner can use admin commands
-  if (userId !== TELEGRAM_OWNER_ID) {
-    await sendTelegram(env, chatId, 'Access denied.');
+  // Handle callback queries (button clicks)
+  if (update.callback_query) {
+    await handleCallbackQuery(update.callback_query, env);
     return json(cors, { ok: true });
   }
 
+  // Handle messages
+  const msg = update.message;
+  if (!msg) return json(cors, { ok: true });
+
+  const chatId = String(msg.chat.id);
+  const userId = String(msg.from.id);
+  const username = msg.from.username || msg.from.first_name;
+  const isAdmin = userId === TELEGRAM_OWNER_ID;
+
+  // Handle photos (payment receipt)
+  if (msg.photo || msg.document) {
+    if (!isAdmin) {
+      await handlePaymentProof(msg, chatId, userId, username, env);
+    }
+    return json(cors, { ok: true });
+  }
+
+  // Handle text messages
+  if (!msg.text) return json(cors, { ok: true });
+
+  const text = msg.text.trim();
   const [command, ...args] = text.split(' ');
 
+  if (isAdmin) {
+    await handleAdminCommand(command, args, chatId, env, username);
+  } else {
+    await handleCustomerCommand(command, args, chatId, userId, username, env, text);
+  }
+
+  return json(cors, { ok: true });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 👆 CALLBACK QUERIES (Button Clicks)
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function handleCallbackQuery(callback, env) {
+  const chatId = String(callback.message.chat.id);
+  const userId = String(callback.from.id);
+  const data = callback.data;
+  const isAdmin = userId === TELEGRAM_OWNER_ID;
+
+  // Answer callback to remove loading
+  await answerCallback(env, callback.id);
+
+  if (isAdmin) {
+    await handleAdminCallback(data, chatId, env);
+  } else {
+    await handleCustomerCallback(data, chatId, userId, env);
+  }
+}
+
+async function handleCustomerCallback(data, chatId, userId, env) {
+  if (data.startsWith('buy_')) {
+    const plan = data.replace('buy_', '');
+    if (!PLANS_INFO[plan]) return;
+
+    const requestId = Math.random().toString(36).slice(2, 10);
+    const pending = {
+      requestId,
+      chatId,
+      userId,
+      plan,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    await env.LICENSES.put(`pending:${requestId}`, JSON.stringify(pending));
+
+    await sendTelegram(env, chatId,
+      `✅ ${PLANS_INFO[plan].name} Plan Selected\n\n` +
+      `💰 Price: $${PLANS_INFO[plan].price}/month\n` +
+      `📊 ${PLANS_INFO[plan].features}\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `💳 Payment Instructions:\n\n` +
+      `1. Send exactly $${PLANS_INFO[plan].price} USDT (TRC20) to:\n\n` +
+      `${USDT_ADDRESS}\n\n` +
+      `2. After payment, send:\n` +
+      `   - Transaction hash, OR\n` +
+      `   - Screenshot of receipt\n\n` +
+      `📋 Request ID: ${requestId}\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `Your API key will be delivered here after verification.`,
+      {
+        inline_keyboard: [
+          [{ text: '📋 Copy Wallet Address', copy_text: { text: USDT_ADDRESS } }],
+          [{ text: '❌ Cancel', callback_data: `cancel_${requestId}` }]
+        ]
+      }
+    );
+  }
+
+  if (data === 'cancel') {
+    await sendWelcomeMessage(chatId, env);
+  }
+
+  if (data.startsWith('cancel_')) {
+    const requestId = data.replace('cancel_', '');
+    await env.LICENSES.delete(`pending:${requestId}`);
+    await sendTelegram(env, chatId, 'Purchase cancelled.');
+  }
+
+  if (data === 'plans') {
+    await showPlansMenu(chatId, env);
+  }
+
+  if (data === 'help') {
+    await sendTelegram(env, chatId,
+      '📖 Help\n\n' +
+      'How to buy:\n' +
+      '1. Click "Buy Plan" below\n' +
+      '2. Choose your plan\n' +
+      '3. Send USDT payment\n' +
+      '4. Send transaction hash or screenshot\n' +
+      '5. Receive your API key\n\n' +
+      'Need support? Just send a message here.'
+    );
+  }
+
+  if (data === 'my_key') {
+    const keys = await env.LICENSES.list();
+    for (const k of keys.keys) {
+      if (k.name.startsWith('pending:')) continue;
+      const lic = await env.LICENSES.get(k.name, { type: 'json' });
+      if (lic && lic.chatId === chatId) {
+        const expired = new Date(lic.expiresAt) < new Date();
+        await sendTelegram(env, chatId,
+          `${expired ? '⚠️ EXPIRED' : '✅ ACTIVE'}\n\n` +
+          `Plan: ${lic.plan}\n` +
+          `Key: ${lic.apiKey}\n` +
+          `Expires: ${lic.expiresAt}\n\n` +
+          `Setup:\n` +
+          '1. npm install -g prompt-packer-mcp\n' +
+          '2. Add to MCP config:\n' +
+          `   "PROMPT_PACKER_API_KEY": "${lic.apiKey}"`
+        );
+        return;
+      }
+    }
+    await sendTelegram(env, chatId, 'No active license found. Buy a plan to get started!');
+  }
+}
+
+async function handleAdminCallback(data, chatId, env) {
+  if (data.startsWith('approve_')) {
+    const requestId = data.replace('approve_', '');
+    const pending = await env.LICENSES.get(`pending:${requestId}`, { type: 'json' });
+    if (!pending) {
+      await sendTelegram(env, chatId, 'Request not found or already processed.');
+      return;
+    }
+
+    const apiKey = generateLicenseKey(pending.plan);
+    const license = createLicenseObj(apiKey, pending.email || 'unknown', pending.plan);
+    license.chatId = pending.chatId;
+    license.username = pending.username;
+    await env.LICENSES.put(apiKey, JSON.stringify(license));
+    await env.LICENSES.delete(`pending:${requestId}`);
+
+    await sendTelegram(env, pending.chatId,
+      '🎉 Payment Approved!\n\n' +
+      `Your API Key:\n${apiKey}\n\n` +
+      `Plan: ${pending.plan}\n` +
+      `Valid until: ${license.expiresAt}\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `Setup Instructions:\n\n` +
+      '1. Install:\n' +
+      'npm install -g prompt-packer-mcp\n\n' +
+      '2. Add to your MCP config:\n' +
+      `{\n  "PROMPT_PACKER_API_KEY": "${apiKey}"\n}`
+    );
+
+    await sendTelegram(env, chatId,
+      `✅ Approved!\n\n` +
+      `Key: ${apiKey}\n` +
+      `Plan: ${pending.plan}\n` +
+      `User: @${pending.username || 'unknown'}`
+    );
+  }
+
+  if (data.startsWith('reject_')) {
+    const requestId = data.replace('reject_', '');
+    const pending = await env.LICENSES.get(`pending:${requestId}`, { type: 'json' });
+    if (pending) {
+      await env.LICENSES.delete(`pending:${requestId}`);
+      await sendTelegram(env, pending.chatId, '❌ Payment not verified. Please contact support if you believe this is an error.');
+      await sendTelegram(env, chatId, 'Request rejected.');
+    }
+  }
+
+  if (data === 'admin_pending') {
+    const keys = await env.LICENSES.list({ prefix: 'pending:' });
+    if (keys.keys.length === 0) {
+      await sendTelegram(env, chatId, 'No pending requests.');
+      return;
+    }
+
+    for (const k of keys.keys.slice(0, 5)) {
+      const p = await env.LICENSES.get(k.name, { type: 'json' });
+      if (p) {
+        const reqId = k.name.replace('pending:', '');
+        await sendTelegram(env, chatId,
+          `📋 New Purchase\n\n` +
+          `Plan: ${p.plan} ($${PLANS_INFO[p.plan]?.price})\n` +
+          `User: @${p.username || 'unknown'}\n` +
+          `Tx: ${p.txHash || 'Waiting...'}\n` +
+          `Receipt: ${p.hasPhoto ? '✅ Received' : '❌ Not received'}\n` +
+          `Time: ${p.createdAt}`,
+          {
+            inline_keyboard: [
+              [
+                { text: '✅ Approve', callback_data: `approve_${reqId}` },
+                { text: '❌ Reject', callback_data: `reject_${reqId}` }
+              ]
+            ]
+          }
+        );
+      }
+    }
+  }
+
+  if (data === 'admin_stats') {
+    const keys = await env.LICENSES.list();
+    const licenses = keys.keys.filter(k => !k.name.startsWith('pending:'));
+    let total = 0, active = 0, expired = 0;
+    const planCount = { starter: 0, pro: 0, team: 0 };
+
+    for (const k of licenses) {
+      const lic = await env.LICENSES.get(k.name, { type: 'json' });
+      if (lic) {
+        total++;
+        if (new Date(lic.expiresAt) < new Date()) expired++;
+        else active++;
+        planCount[lic.plan] = (planCount[lic.plan] || 0) + 1;
+      }
+    }
+
+    await sendTelegram(env, chatId,
+      `📊 Statistics\n\n` +
+      `Total: ${total}\n` +
+      `Active: ${active}\n` +
+      `Expired: ${expired}\n\n` +
+      `By Plan:\n` +
+      `Starter: ${planCount.starter}\n` +
+      `Pro: ${planCount.pro}\n` +
+      `Team: ${planCount.team}`
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 📸 PAYMENT PROOF (Photos & Documents)
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function handlePaymentProof(msg, chatId, userId, username, env) {
+  const keys = await env.LICENSES.list({ prefix: 'pending:' });
+  let latestPending = null;
+
+  for (const k of keys.keys) {
+    const p = await env.LICENSES.get(k.name, { type: 'json' });
+    if (p && p.userId === userId && p.status === 'pending') {
+      latestPending = p;
+      break;
+    }
+  }
+
+  if (!latestPending) {
+    await sendTelegram(env, chatId, 'No pending purchase found. Start by clicking "Buy Plan".');
+    return;
+  }
+
+  // Store that photo was received
+  latestPending.hasPhoto = true;
+  latestPending.photoFileId = msg.photo ? msg.photo[msg.photo.length - 1].file_id : msg.document?.file_id;
+  latestPending.submittedAt = new Date().toISOString();
+  await env.LICENSES.put(`pending:${latestPending.requestId}`, JSON.stringify(latestPending));
+
+  // Send photo to admin
+  if (msg.photo) {
+    await sendPhoto(env, TELEGRAM_OWNER_ID, latestPending.photoFileId,
+      `📸 Payment Receipt\n\n` +
+      `Plan: ${latestPending.plan} ($${PLANS_INFO[latestPending.plan]?.price})\n` +
+      `User: @${username || 'unknown'}\n` +
+      `ID: ${latestPending.requestId}`
+    );
+  } else {
+    await sendTelegram(env, TELEGRAM_OWNER_ID,
+      `📎 Payment Receipt (Document)\n\n` +
+      `Plan: ${latestPending.plan} ($${PLANS_INFO[latestPending.plan]?.price})\n` +
+      `User: @${username || 'unknown'}\n` +
+      `ID: ${latestPending.requestId}`
+    );
+  }
+
+  // Also notify admin with approve/reject buttons
+  await sendTelegram(env, TELEGRAM_OWNER_ID,
+    `Action required for: ${latestPending.requestId}`,
+    {
+      inline_keyboard: [
+        [
+          { text: '✅ Approve', callback_data: `approve_${latestPending.requestId}` },
+          { text: '❌ Reject', callback_data: `reject_${latestPending.requestId}` }
+        ]
+      ]
+    }
+  );
+
+  await sendTelegram(env, chatId,
+    '✅ Receipt received!\n\n' +
+    'Your payment is being verified.\n' +
+    'You will receive your API key shortly.'
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 👑 ADMIN COMMANDS
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function handleAdminCommand(command, args, chatId, env, username) {
   switch (command) {
     case '/start':
-      await sendTelegram(env, chatId,
-        'Prompt Packer Admin Bot\n\n' +
-        'Commands:\n' +
-        '/create <email> <plan> - Create license\n' +
-        '/list - List all licenses\n' +
-        '/check <key> - Check license\n' +
-        '/help - Show this menu\n\n' +
-        'Plans: starter, pro, team'
-      );
-      break;
-
     case '/help':
       await sendTelegram(env, chatId,
-        'Commands:\n\n' +
-        '/create customer@email.com starter\n' +
-        '/create customer@email.com pro\n' +
-        '/create customer@email.com team\n\n' +
-        '/list - Show all licenses\n' +
-        '/check pp_start_xxx - Check a key'
+        '👑 Prompt Packer Admin Panel\n\n' +
+        'Manage your subscription business from here.',
+        {
+          inline_keyboard: [
+            [{ text: '📋 Pending Orders', callback_data: 'admin_pending' }],
+            [{ text: '📊 Statistics', callback_data: 'admin_stats' }],
+            [{ text: '🔑 Create License', callback_data: 'admin_create' }],
+          ]
+        }
       );
       break;
 
     case '/create': {
       const [email, plan] = args;
       if (!email || !plan) {
-        await sendTelegram(env, chatId, 'Usage: /create email plan\nExample: /create user@gmail.com starter');
+        await sendTelegram(env, chatId, 'Usage: /create email plan');
         break;
       }
-      if (!['starter', 'pro', 'team'].includes(plan)) {
+      if (!PLANS_INFO[plan]) {
         await sendTelegram(env, chatId, 'Invalid plan. Use: starter, pro, team');
         break;
       }
 
-      // Create license via internal function
-      const prefix = { starter: 'pp_start', pro: 'pp_pro', team: 'pp_team' };
-      const random = Math.random().toString(36).slice(2, 10);
-      const apiKey = `${prefix[plan]}_${random}`;
-
-      const license = {
-        apiKey,
-        email,
-        plan,
-        createdAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      };
-
+      const apiKey = generateLicenseKey(plan);
+      const license = createLicenseObj(apiKey, email, plan);
       await env.LICENSES.put(apiKey, JSON.stringify(license));
 
       await sendTelegram(env, chatId,
-        'License created!\n\n' +
+        '✅ License Created\n\n' +
         `Key: ${apiKey}\n` +
         `Plan: ${plan}\n` +
         `Email: ${email}\n` +
-        `Expires: ${license.expiresAt}\n\n` +
-        `Send to customer:\n\n` +
-        `Your API key: ${apiKey}\n` +
-        'Use: npm install -g prompt-packer-mcp'
+        `Expires: ${license.expiresAt}`
       );
+      break;
+    }
+
+    case '/pending': {
+      const keys = await env.LICENSES.list({ prefix: 'pending:' });
+      if (keys.keys.length === 0) {
+        await sendTelegram(env, chatId, 'No pending requests.');
+        break;
+      }
+
+      for (const k of keys.keys.slice(0, 5)) {
+        const p = await env.LICENSES.get(k.name, { type: 'json' });
+        if (p) {
+          const reqId = k.name.replace('pending:', '');
+          await sendTelegram(env, chatId,
+            `📋 Purchase Request\n\n` +
+            `Plan: ${p.plan} ($${PLANS_INFO[p.plan]?.price})\n` +
+            `User: @${p.username || 'unknown'}\n` +
+            `Tx: ${p.txHash || 'Waiting...'}\n` +
+            `Receipt: ${p.hasPhoto ? '✅' : '❌'}`,
+            {
+              inline_keyboard: [
+                [
+                  { text: '✅ Approve', callback_data: `approve_${reqId}` },
+                  { text: '❌ Reject', callback_data: `reject_${reqId}` }
+                ]
+              ]
+            }
+          );
+        }
+      }
       break;
     }
 
     case '/list': {
       const keys = await env.LICENSES.list();
-      if (keys.keys.length === 0) {
+      const licenses = keys.keys.filter(k => !k.name.startsWith('pending:'));
+      if (licenses.length === 0) {
         await sendTelegram(env, chatId, 'No licenses found.');
         break;
       }
 
-      let list = 'All licenses:\n\n';
-      for (const k of keys.keys.slice(0, 20)) {
+      let list = 'All Licenses:\n\n';
+      for (const k of licenses.slice(0, 20)) {
         const lic = await env.LICENSES.get(k.name, { type: 'json' });
         if (lic) {
           const expired = new Date(lic.expiresAt) < new Date();
-          list += `${expired ? 'EXPIRED' : 'ACTIVE'} | ${lic.plan} | ${lic.email}\nKey: ${lic.apiKey}\n\n`;
+          list += `${expired ? '⚠️' : '✅'} ${lic.plan} | ${lic.email}\nKey: ${lic.apiKey}\n\n`;
         }
       }
       await sendTelegram(env, chatId, list);
@@ -603,6 +929,7 @@ async function handleTelegramWebhook(request, env, cors) {
       const limits = { starter: 150, pro: 500, team: 1000 };
 
       await sendTelegram(env, chatId,
+        `License Details:\n\n` +
         `Key: ${lic.apiKey}\n` +
         `Plan: ${lic.plan}\n` +
         `Email: ${lic.email}\n` +
@@ -613,20 +940,242 @@ async function handleTelegramWebhook(request, env, cors) {
       break;
     }
 
+    case '/send': {
+      const chatTarget = args[0];
+      const message = args.slice(1).join(' ');
+      if (!chatTarget || !message) {
+        await sendTelegram(env, chatId, 'Usage: /send <chat_id or email> <message>');
+        break;
+      }
+
+      let targetChatId = chatTarget;
+      if (!chatTarget.match(/^\d+$/)) {
+        const keys = await env.LICENSES.list();
+        for (const k of keys.keys) {
+          if (k.name.startsWith('pending:')) continue;
+          const lic = await env.LICENSES.get(k.name, { type: 'json' });
+          if (lic && lic.email === chatTarget && lic.chatId) {
+            targetChatId = lic.chatId;
+            break;
+          }
+        }
+      }
+
+      if (!targetChatId.match(/^\d+$/)) {
+        await sendTelegram(env, chatId, 'Could not find chat ID for this email.');
+        break;
+      }
+
+      await sendTelegram(env, targetChatId, message);
+      await sendTelegram(env, chatId, `✅ Message sent to ${chatTarget}`);
+      break;
+    }
+
     default:
       await sendTelegram(env, chatId, 'Unknown command. Use /help');
   }
-
-  return json(cors, { ok: true });
 }
 
-async function sendTelegram(env, chatId, text) {
+// ═══════════════════════════════════════════════════════════════════════════
+// 👤 CUSTOMER COMMANDS
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function handleCustomerCommand(command, args, chatId, userId, username, env, text) {
+  switch (command) {
+    case '/start':
+      await sendWelcomeMessage(chatId, env);
+      break;
+
+    case '/plans':
+      await showPlansMenu(chatId, env);
+      break;
+
+    case '/help':
+      await sendTelegram(env, chatId,
+        '📖 Help\n\n' +
+        'How to buy:\n' +
+        '1. Click "Buy Plan" below\n' +
+        '2. Choose your plan\n' +
+        '3. Send USDT payment\n' +
+        '4. Send transaction hash or screenshot\n' +
+        '5. Receive your API key\n\n' +
+        'Need support? Just send a message here.'
+      );
+      break;
+
+    case '/my_key': {
+      const keys = await env.LICENSES.list();
+      for (const k of keys.keys) {
+        if (k.name.startsWith('pending:')) continue;
+        const lic = await env.LICENSES.get(k.name, { type: 'json' });
+        if (lic && lic.chatId === chatId) {
+          const expired = new Date(lic.expiresAt) < new Date();
+          await sendTelegram(env, chatId,
+            `${expired ? '⚠️ EXPIRED' : '✅ ACTIVE'}\n\n` +
+            `Plan: ${lic.plan}\n` +
+            `Key: ${lic.apiKey}\n` +
+            `Expires: ${lic.expiresAt}\n\n` +
+            `Setup:\n` +
+            '1. npm install -g prompt-packer-mcp\n' +
+            '2. Add to MCP config:\n' +
+            `   "PROMPT_PACKER_API_KEY": "${lic.apiKey}"`
+          );
+          return;
+        }
+      }
+      await sendTelegram(env, chatId, 'No active license found.');
+      break;
+    }
+
+    default: {
+      // Check if user is sending a transaction hash
+      if (!text.startsWith('/') && text.length > 10) {
+        const keys = await env.LICENSES.list({ prefix: 'pending:' });
+        let latestPending = null;
+
+        for (const k of keys.keys) {
+          const p = await env.LICENSES.get(k.name, { type: 'json' });
+          if (p && p.userId === userId && p.status === 'pending') {
+            latestPending = p;
+            break;
+          }
+        }
+
+        if (latestPending) {
+          latestPending.txHash = text;
+          latestPending.submittedAt = new Date().toISOString();
+          await env.LICENSES.put(`pending:${latestPending.requestId}`, JSON.stringify(latestPending));
+
+          await sendTelegram(env, TELEGRAM_OWNER_ID,
+            `💰 New Payment\n\n` +
+            `Plan: ${latestPending.plan} ($${PLANS_INFO[latestPending.plan]?.price})\n` +
+            `User: @${username || 'unknown'}\n` +
+            `Tx Hash: ${text}`,
+            {
+              inline_keyboard: [
+                [
+                  { text: '✅ Approve', callback_data: `approve_${latestPending.requestId}` },
+                  { text: '❌ Reject', callback_data: `reject_${latestPending.requestId}` }
+                ]
+              ]
+            }
+          );
+
+          await sendTelegram(env, chatId,
+            '✅ Transaction received!\n\n' +
+            'Waiting for verification.\n' +
+            'You will receive your API key shortly.'
+          );
+          return;
+        }
+      }
+
+      // Default message for unrecognized input
+      await sendWelcomeMessage(chatId, env);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 📨 MESSAGE BUILDERS
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function sendWelcomeMessage(chatId, env) {
+  await sendTelegram(env, chatId,
+    '🚀 Welcome to Prompt Packer!\n\n' +
+    'Transform your prompts into powerful, detailed instructions for AI.\n\n' +
+    '✨ What you get:\n' +
+    '- AI-powered prompt optimization\n' +
+    '- 6 specialized templates\n' +
+    '- Works with Claude, GPT, Gemini, and more\n' +
+    '- Prompt library to save & reuse\n\n' +
+    '👇 Choose an option below:',
+    {
+      inline_keyboard: [
+        [{ text: '💰 View Plans & Pricing', callback_data: 'plans' }],
+        [{ text: '🔑 My License Key', callback_data: 'my_key' }],
+        [{ text: '📖 How It Works', callback_data: 'help' }],
+      ]
+    }
+  );
+}
+
+async function showPlansMenu(chatId, env) {
+  await sendTelegram(env, chatId,
+    '💎 Choose Your Plan\n\n' +
+    `🟢 Starter - $9/month\n` +
+    `   ${PLANS_INFO.starter.features}\n\n` +
+    `🔵 Pro - $29/month\n` +
+    `   ${PLANS_INFO.pro.features}\n\n` +
+    `👑 Team - $149/month\n` +
+    `   ${PLANS_INFO.team.features}\n\n` +
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n' +
+    'Select a plan to get started:',
+    {
+      inline_keyboard: [
+        [{ text: '🟢 Starter - $9', callback_data: 'buy_starter' }],
+        [{ text: '🔵 Pro - $29', callback_data: 'buy_pro' }],
+        [{ text: '👑 Team - $149', callback_data: 'buy_team' }],
+        [{ text: '❌ Cancel', callback_data: 'cancel' }],
+      ]
+    }
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔧 HELPERS
+// ═══════════════════════════════════════════════════════════════════════════
+
+function generateLicenseKey(plan) {
+  const prefix = { starter: 'pp_start', pro: 'pp_pro', team: 'pp_team' };
+  const random = Math.random().toString(36).slice(2, 10);
+  return `${prefix[plan]}_${random}`;
+}
+
+function createLicenseObj(apiKey, email, plan) {
+  return {
+    apiKey,
+    email,
+    plan,
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
+async function sendTelegram(env, chatId, text, replyMarkup) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return;
+
+  const body = { chat_id: chatId, text };
+  if (replyMarkup) {
+    body.reply_markup = replyMarkup;
+  }
 
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text }),
+    body: JSON.stringify(body),
+  });
+}
+
+async function answerCallback(env, callbackId) {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+
+  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ callback_query_id: callbackId }),
+  });
+}
+
+async function sendPhoto(env, chatId, photo, caption) {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+
+  await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, photo, caption }),
   });
 }

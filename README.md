@@ -151,6 +151,28 @@ Add to Cursor MCP settings:
 | `architecture` | System design, scalability planning |
 | `general` | Any other prompt enhancement |
 
+## Pricing & Payment
+
+| Plan | Price | Optimize | Features |
+|------|-------|----------|----------|
+| Free | $0 | 3/day | Basic optimization |
+| Starter | $9/mo | 150/day | Enhanced prompts |
+| Pro | $29/mo | 500/day | Advanced prompts + examples |
+| Team | $149/mo | 1000/day | Enterprise-grade prompts |
+
+### How to Buy
+
+1. Send USDT (TRC20) to the address below
+2. Contact us on Telegram with your transaction hash
+3. Receive your API key
+
+**USDT (TRC20) Address:**
+```
+TLwwU98WvdTNvPWKhgfcS6dCMxxN7ZnVsi
+```
+
+**Telegram:** @your_username
+
 ## Local Development
 
 ```bash

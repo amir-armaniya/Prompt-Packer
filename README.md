@@ -22,7 +22,7 @@ After:  You are a senior software architect. Generate a production-ready
 
 - **AI-Powered Optimization** — Transforms vague prompts into detailed, structured ones
 - **7 Templates** — Auto-detect, Code, Debug, Docs, Refactor, Architecture, General
-- **Prompt Library** — Save, search, and reuse optimized prompts locally
+- **Prompt Library** — Save, search, and reuse optimized prompts (synced across devices)
 - **Batch Processing** — Optimize multiple prompts at once
 - **Works Everywhere** — Claude Code, Cline, Cursor, MiMo Code, and all MCP-compatible tools
 
@@ -132,7 +132,7 @@ optimize: "write a login function"
 | Tool | Description | Free | Starter | Pro | Team |
 |------|-------------|------|---------|-----|------|
 | `optimize` | AI prompt optimization | 3/day | 150/day | 500/day | 1000/day |
-| `save_prompt` | Save to local library | 3 total | 99 | Unlimited | Unlimited |
+| `save_prompt` | Save to library (cloud) | 3 total | 99 | Unlimited | Unlimited |
 | `list_prompts` | Browse saved prompts | 2 popular | Yes | Yes | Yes |
 | `search_prompts` | Search your library | No | Yes | Yes | Yes |
 | `delete_prompt` | Remove from library | No | Yes | Yes | Yes |

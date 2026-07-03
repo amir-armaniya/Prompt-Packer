@@ -700,7 +700,7 @@ async function handleCustomerCallback(data, chatId, userId, env) {
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `💳 Payment Instructions:\n\n` +
       `1. Send exactly $${PLANS_INFO[plan].price} USDT (TRC20) to:\n\n` +
-      `${USDT_ADDRESS}\n\n` +
+      `<code>${USDT_ADDRESS}</code>\n\n` +
       `2. After payment, send:\n` +
       `   - Transaction hash, OR\n` +
       `   - Screenshot of receipt\n\n` +
@@ -709,7 +709,6 @@ async function handleCustomerCallback(data, chatId, userId, env) {
       `Your API key will be delivered here after verification.`,
       {
         inline_keyboard: [
-          [{ text: '📋 Copy Wallet Address', copy_text: { text: USDT_ADDRESS } }],
           [{ text: '❌ Cancel', callback_data: `cancel_${requestId}` }]
         ]
       }
@@ -1269,7 +1268,7 @@ async function sendTelegram(env, chatId, text, replyMarkup) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return;
 
-  const body = { chat_id: chatId, text };
+  const body = { chat_id: chatId, text, parse_mode: 'HTML' };
   if (replyMarkup) {
     body.reply_markup = replyMarkup;
   }

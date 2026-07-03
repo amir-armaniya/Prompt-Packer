@@ -35,7 +35,7 @@ export async function optimizePrompt({ prompt, template = 'general', provider: p
   const maxDaily = checkUsageLimit(plan);
   const currentUsage = getUsageCount(licenseInfo?.apiKey);
   if (maxDaily !== -1 && currentUsage >= maxDaily) {
-    throw new Error(`Daily optimization limit reached (${maxDaily}/${maxDaily}). Upgrade your plan at https://promptpacker.com`);
+    throw new Error(`Daily optimization limit reached (${maxDaily}/${maxDaily}). Upgrade via Telegram: @prompt_packer_subscription_bot`);
   }
 
   // Get template

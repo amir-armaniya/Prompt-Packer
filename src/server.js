@@ -2,19 +2,15 @@
 
 /**
  * Prompt Packer MCP Server
- * 
+ *
  * This is a THIN CLIENT. All intelligence lives on the server.
  * The MCP server just passes prompts to the API and returns results.
- * 
- * Free tier: 3 optimizations total (not per day)
- * Paid tiers: Monthly subscription via promptpacker.com
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { callOptimize, callValidate, callBatchOptimize, callGetTemplates } from './client.js';
-import { savePrompt, listPrompts, searchPrompts, deletePrompt, getStats } from './library.js';
+import { callOptimize, callValidate, callBatchOptimize, callGetTemplates, callLibraryList, callLibrarySave, callLibraryDelete, callLibraryStats } from './client.js';
 import { config } from './config.js';
 
 const server = new McpServer({
@@ -32,7 +28,7 @@ server.tool(
     template: z.enum(['auto', 'code', 'debug', 'docs', 'refactor', 'arch', 'general'])
       .optional()
       .describe('Template type (default: auto-detect)'),
-    apiKey: z.string().optional().describe('Your license key from promptpacker.com'),
+    apiKey: z.string().optional().describe('Your license key'),
   },
   async ({ prompt, template, apiKey }) => {
     const key = apiKey || config.apiKey;
@@ -67,7 +63,7 @@ server.tool(
         return {
           content: [{
             type: 'text',
-            text: `❌ Daily limit reached.\n\nFree: 3/day | Starter: 150/day | Pro: 500/day | Team: 1000/day\n\nUpgrade at: https://promptpacker.com`,
+            text: `❌ Daily limit reached.\n\nFree: 3/day | Starter: 150/day | Pro: 500/day | Team: 1000/day\n\nUpgrade via Telegram: @prompt_packer_subscription_bot`,
           }],
           isError: true,
         };
@@ -78,7 +74,7 @@ server.tool(
         return {
           content: [{
             type: 'text',
-            text: `❌ Invalid or missing API key.\n\nGet your key at: https://promptpacker.com\n\nThen set:\nPROMPT_PACKER_API_KEY=pp_xxx`,
+            text: `❌ Invalid or missing API key.\n\nGet your key via Telegram: @prompt_packer_subscription_bot\n\nThen set:\nPROMPT_PACKER_API_KEY=pp_xxx`,
           }],
           isError: true,
         };
@@ -94,7 +90,7 @@ server.tool(
 
 server.tool(
   'save_prompt',
-  'Save an optimized prompt to your local library for reuse.',
+  'Save an optimized prompt to your library for reuse.',
   {
     title: z.string().describe('Short title'),
     original: z.string().describe('Original prompt'),
@@ -103,10 +99,18 @@ server.tool(
     tags: z.array(z.string()).optional().describe('Tags'),
   },
   async ({ title, original, optimized, template, tags }) => {
-    const saved = savePrompt({ title, original, optimized, template, tags });
-    return {
-      content: [{ type: 'text', text: `Saved: "${saved.title}" (ID: ${saved.id.slice(0, 8)})` }],
-    };
+    const key = config.apiKey;
+    try {
+      const result = await callLibrarySave({ title, original, optimized, template, tags, apiKey: key });
+      return {
+        content: [{ type: 'text', text: `Saved: "${result.prompt.title}" (ID: ${result.prompt.id.slice(0, 8)})` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `❌ ${err.message}` }],
+        isError: true,
+      };
+    }
   }
 );
 
@@ -119,16 +123,31 @@ server.tool(
     limit: z.number().optional().describe('Max results'),
   },
   async ({ tag, template, limit }) => {
-    const result = listPrompts({ tag, template, limit });
-    if (result.prompts.length === 0) {
-      return { content: [{ type: 'text', text: 'Library is empty.' }] };
+    const key = config.apiKey;
+    try {
+      const result = await callLibraryList(key);
+      let prompts = result.prompts || [];
+
+      // Apply filters locally
+      if (tag) prompts = prompts.filter(p => p.tags?.includes(tag));
+      if (template) prompts = prompts.filter(p => p.template === template);
+      if (limit) prompts = prompts.slice(0, limit);
+
+      if (prompts.length === 0) {
+        return { content: [{ type: 'text', text: 'Library is empty.' }] };
+      }
+      const lines = prompts.map((p) =>
+        `[${p.id.slice(0, 8)}] ${p.title}\n  Template: ${p.template} | Tags: ${p.tags?.join(', ') || '-'}`
+      );
+      return {
+        content: [{ type: 'text', text: `Library (${result.total}):\n\n${lines.join('\n\n')}` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `❌ ${err.message}` }],
+        isError: true,
+      };
     }
-    const lines = result.prompts.map((p) =>
-      `[${p.id.slice(0, 8)}] ${p.title}\n  Template: ${p.template} | Tags: ${p.tags.join(', ') || '-'}`
-    );
-    return {
-      content: [{ type: 'text', text: `Library (${result.total}):\n\n${lines.join('\n\n')}` }],
-    };
   }
 );
 
@@ -137,14 +156,31 @@ server.tool(
   'Search your prompt library.',
   { query: z.string().describe('Search keyword') },
   async ({ query }) => {
-    const result = searchPrompts(query);
-    if (result.prompts.length === 0) {
-      return { content: [{ type: 'text', text: `No results for "${query}".` }] };
+    const key = config.apiKey;
+    try {
+      const result = await callLibraryList(key);
+      const prompts = result.prompts || [];
+      const q = query.toLowerCase();
+      const filtered = prompts.filter(p =>
+        p.title?.toLowerCase().includes(q) ||
+        p.original?.toLowerCase().includes(q) ||
+        p.optimized?.toLowerCase().includes(q) ||
+        p.tags?.some(t => t.toLowerCase().includes(q))
+      );
+
+      if (filtered.length === 0) {
+        return { content: [{ type: 'text', text: `No results for "${query}".` }] };
+      }
+      const lines = filtered.map((p) => `[${p.id.slice(0, 8)}] ${p.title}`);
+      return {
+        content: [{ type: 'text', text: `Results for "${query}" (${filtered.length}):\n${lines.join('\n')}` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `❌ ${err.message}` }],
+        isError: true,
+      };
     }
-    const lines = result.prompts.map((p) => `[${p.id.slice(0, 8)}] ${p.title}`);
-    return {
-      content: [{ type: 'text', text: `Results for "${query}" (${result.total}):\n${lines.join('\n')}` }],
-    };
   }
 );
 
@@ -153,10 +189,18 @@ server.tool(
   'Delete a prompt from your library.',
   { id: z.string().describe('Prompt ID (first 8 chars or full UUID)') },
   async ({ id }) => {
-    const deleted = deletePrompt(id);
-    return {
-      content: [{ type: 'text', text: deleted ? `Deleted: ${id}` : `Not found: ${id}` }],
-    };
+    const key = config.apiKey;
+    try {
+      await callLibraryDelete({ id, apiKey: key });
+      return {
+        content: [{ type: 'text', text: `Deleted: ${id}` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `Not found: ${id}` }],
+        isError: true,
+      };
+    }
   }
 );
 
@@ -165,10 +209,18 @@ server.tool(
   'Get your prompt library stats.',
   {},
   async () => {
-    const stats = getStats();
-    return {
-      content: [{ type: 'text', text: `Prompts: ${stats.totalPrompts} | Optimized: ${stats.totalOptimized}` }],
-    };
+    const key = config.apiKey;
+    try {
+      const stats = await callLibraryStats(key);
+      return {
+        content: [{ type: 'text', text: `Prompts: ${stats.totalPrompts} | Limit: ${stats.saveLimit} | Plan: ${stats.plan}` }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `❌ ${err.message}` }],
+        isError: true,
+      };
+    }
   }
 );
 
@@ -194,7 +246,7 @@ server.tool(
       };
     } catch (err) {
       return {
-        content: [{ type: 'text', text: `❌ ${err.message}\n\nUpgrade: https://promptpacker.com` }],
+        content: [{ type: 'text', text: `❌ ${err.message}\n\nUpgrade via Telegram: @prompt_packer_subscription_bot` }],
         isError: true,
       };
     }
@@ -257,18 +309,20 @@ server.prompt('code-optimize', 'Optimize for code generation', [
 // ── Resources ──────────────────────────────────────────────────────────────
 
 server.resource('library', 'prompt-packer://library', async (uri) => {
-  const result = listPrompts({ limit: 100 });
+  const key = config.apiKey;
+  const result = await callLibraryList(key);
   return {
     contents: [{
       uri: uri.href,
       mimeType: 'application/json',
-      text: JSON.stringify(result.prompts, null, 2),
+      text: JSON.stringify(result.prompts || [], null, 2),
     }],
   };
 });
 
 server.resource('stats', 'prompt-packer://stats', async (uri) => {
-  const stats = getStats();
+  const key = config.apiKey;
+  const stats = await callLibraryStats(key);
   return {
     contents: [{
       uri: uri.href,

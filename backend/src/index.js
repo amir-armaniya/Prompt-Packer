@@ -45,6 +45,30 @@ export default {
         return await handleCreateLicense(request, env, cors);
       }
 
+      // ── Library Endpoints ────────────────────────────────────────────────
+      // GET /api/library - List prompts
+      if (path === '/api/library' && method === 'GET') {
+        return await handleLibraryList(request, env, cors);
+      }
+      // POST /api/library - Save prompt
+      if (path === '/api/library' && method === 'POST') {
+        return await handleLibrarySave(request, env, cors);
+      }
+      // DELETE /api/library/:id - Delete prompt
+      if (path.startsWith('/api/library/') && method === 'DELETE') {
+        const id = path.split('/api/library/')[1];
+        return await handleLibraryDelete(id, request, env, cors);
+      }
+      // POST /api/library/delete - Delete prompt (alternative)
+      if (path === '/api/library/delete' && method === 'POST') {
+        const { id } = await request.json();
+        return await handleLibraryDelete(id, request, env, cors);
+      }
+      // GET /api/library/stats - Library stats
+      if (path === '/api/library/stats' && method === 'GET') {
+        return await handleLibraryStats(request, env, cors);
+      }
+
       // POST /api/telegram/webhook - Telegram bot
       if (path === '/api/telegram/webhook' && method === 'POST') {
         return await handleTelegramWebhook(request, env, cors);
@@ -225,7 +249,7 @@ async function handleOptimize(request, env, cors) {
   const license = await validateLicense(apiKey, env);
   if (!license.valid) {
     return json(cors, {
-      error: `Daily limit reached (${license.dailyLimit || 3}/day). Upgrade at https://promptpacker.com`,
+      error: `Daily limit reached (${license.dailyLimit || 3}/day). Upgrade via Telegram: @prompt_packer_subscription_bot`,
       code: 'QUOTA_EXCEEDED',
       resetAt: license.resetAt,
     }, 403);
@@ -259,7 +283,7 @@ async function handleBatch(request, env, cors) {
 
   const license = await validateLicense(apiKey, env);
   if (!license.valid) {
-    return json(cors, { error: 'Upgrade at https://promptpacker.com' }, 403);
+    return json(cors, { error: 'Upgrade via Telegram: @prompt_packer_subscription_bot' }, 403);
   }
 
   // Check if paid plan
@@ -420,6 +444,105 @@ async function getPlan(apiKey, env) {
   if (!apiKey) return 'free';
   const license = await env.LICENSES.get(apiKey, { type: 'json' });
   return license?.plan || 'free';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 📚 LIBRARY (Server-side)
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function handleLibraryList(request, env, cors) {
+  const apiKey = request.headers.get('X-API-Key');
+  if (!apiKey) return json(cors, { error: 'Missing API key' }, 401);
+
+  const license = await validateLicense(apiKey, env);
+  if (!license.valid && license.plan === 'free') {
+    // Free users can see limited library
+  }
+
+  const day = new Date().toISOString().slice(0, 10);
+  const data = await env.USAGE.get(`library:${apiKey}`, { type: 'json' });
+  const prompts = data?.prompts || [];
+
+  // Free users only see 2 popular prompts
+  if (license.plan === 'free') {
+    return json(cors, { prompts: prompts.slice(0, 2), total: prompts.length, plan: 'free' });
+  }
+
+  return json(cors, { prompts, total: prompts.length, plan: license.plan });
+}
+
+async function handleLibrarySave(request, env, cors) {
+  const apiKey = request.headers.get('X-API-Key');
+  if (!apiKey) return json(cors, { error: 'Missing API key' }, 401);
+
+  const license = await validateLicense(apiKey, env);
+  const { title, original, optimized, template, tags } = await request.json();
+
+  if (!title || !original || !optimized) {
+    return json(cors, { error: 'Missing required fields' }, 400);
+  }
+
+  // Check save limits
+  const data = await env.USAGE.get(`library:${apiKey}`, { type: 'json' });
+  const prompts = data?.prompts || [];
+  const saveLimit = SAVE_LIMITS[license.plan] || 3;
+
+  if (saveLimit !== -1 && prompts.length >= saveLimit) {
+    return json(cors, {
+      error: `Save limit reached (${saveLimit}). Upgrade your plan.`,
+      code: 'SAVE_LIMIT_EXCEEDED'
+    }, 403);
+  }
+
+  const id = crypto.randomUUID();
+  const prompt = {
+    id,
+    title: title || 'Untitled',
+    original,
+    optimized,
+    template: template || 'auto',
+    tags: tags || [],
+    createdAt: new Date().toISOString(),
+  };
+
+  prompts.push(prompt);
+  await env.USAGE.put(`library:${apiKey}`, JSON.stringify({ prompts }));
+
+  return json(cors, { success: true, prompt });
+}
+
+async function handleLibraryDelete(id, request, env, cors) {
+  const apiKey = request.headers.get('X-API-Key');
+  if (!apiKey) return json(cors, { error: 'Missing API key' }, 401);
+
+  if (!id) return json(cors, { error: 'Missing prompt ID' }, 400);
+
+  const data = await env.USAGE.get(`library:${apiKey}`, { type: 'json' });
+  const prompts = data?.prompts || [];
+  const idx = prompts.findIndex(p => p.id === id || p.id.startsWith(id));
+
+  if (idx === -1) return json(cors, { error: 'Prompt not found' }, 404);
+
+  prompts.splice(idx, 1);
+  await env.USAGE.put(`library:${apiKey}`, JSON.stringify({ prompts }));
+
+  return json(cors, { success: true, deleted: id });
+}
+
+async function handleLibraryStats(request, env, cors) {
+  const apiKey = request.headers.get('X-API-Key');
+  if (!apiKey) return json(cors, { error: 'Missing API key' }, 401);
+
+  const data = await env.USAGE.get(`library:${apiKey}`, { type: 'json' });
+  const prompts = data?.prompts || [];
+  const license = await validateLicense(apiKey, env);
+  const saveLimit = SAVE_LIMITS[license.plan] || 3;
+
+  return json(cors, {
+    totalPrompts: prompts.length,
+    saveLimit: saveLimit === -1 ? 'Unlimited' : saveLimit,
+    plan: license.plan,
+  });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

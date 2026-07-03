@@ -76,3 +76,71 @@ export async function callGetTemplates(apiKey) {
 
   return response.json();
 }
+
+// ── Library API ─────────────────────────────────────────────────────────────
+
+export async function callLibraryList(apiKey) {
+  const response = await fetch(`${config.apiUrl}/api/library`, {
+    method: 'GET',
+    headers: { 'X-API-Key': apiKey || '' },
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (!response.ok) {
+    return { prompts: [], total: 0 };
+  }
+
+  return response.json();
+}
+
+export async function callLibrarySave({ title, original, optimized, template, tags, apiKey }) {
+  const response = await fetch(`${config.apiUrl}/api/library`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-Key': apiKey || '',
+    },
+    body: JSON.stringify({ title, original, optimized, template, tags }),
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || `API error ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function callLibraryDelete({ id, apiKey }) {
+  const response = await fetch(`${config.apiUrl}/api/library/delete`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-Key': apiKey || '',
+    },
+    body: JSON.stringify({ id }),
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || `API error ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function callLibraryStats(apiKey) {
+  const response = await fetch(`${config.apiUrl}/api/library/stats`, {
+    method: 'GET',
+    headers: { 'X-API-Key': apiKey || '' },
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (!response.ok) {
+    return { totalPrompts: 0, saveLimit: 'Unknown', plan: 'free' };
+  }
+
+  return response.json();
+}

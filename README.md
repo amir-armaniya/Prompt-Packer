@@ -21,10 +21,9 @@ After:  You are a senior software architect. Generate a production-ready
 ## Features
 
 - **AI-Powered Optimization** — Transforms vague prompts into detailed, structured ones
-- **6 Templates** — Code Generation, Debugging, Documentation, Refactoring, Architecture, General
+- **7 Templates** — Auto-detect, Code, Debug, Docs, Refactor, Architecture, General
 - **Prompt Library** — Save, search, and reuse optimized prompts locally
-- **Auto-Detection** — Automatically picks the best template based on your prompt
-- **Batch Processing** — Optimize multiple prompts at once (Pro plan)
+- **Batch Processing** — Optimize multiple prompts at once
 - **Works Everywhere** — Claude Code, Cline, Cursor, MiMo Code, and all MCP-compatible tools
 
 ## Quick Start
@@ -136,9 +135,11 @@ optimize: "write a login function"
 | `save_prompt` | Save to local library | 3 total | 99 | Unlimited | Unlimited |
 | `list_prompts` | Browse saved prompts | 2 popular | Yes | Yes | Yes |
 | `search_prompts` | Search your library | No | Yes | Yes | Yes |
-| `batch_optimize` | Optimize multiple prompts | No | Yes | Yes | Yes |
+| `delete_prompt` | Remove from library | No | Yes | Yes | Yes |
+| `get_library_stats` | Usage stats | Yes | Yes | Yes | Yes |
+| `batch_optimize` | Multiple prompts at once | No | Yes | Yes | Yes |
 | `get_templates` | List available templates | 4 basic | All | All | All |
-| `check_license` | Check your plan & usage | Yes | Yes | Yes | Yes |
+| `check_license` | Check plan & usage | Yes | Yes | Yes | Yes |
 
 ## Templates
 
@@ -171,7 +172,7 @@ Your AI model produces better results
 | Free | $0 | 3 | 3 total | Basic optimization |
 | Starter | $9/mo | 150 | 99 | All templates, enhanced prompts |
 | Pro | $29/mo | 500 | Unlimited | Advanced prompts + few-shot examples |
-| Team | $149/mo | 1000 | Unlimited | Enterprise-grade + priority support |
+| Team | $149/mo | 1000 | Unlimited | Best quality prompts |
 
 ### How to Buy
 
@@ -188,7 +189,7 @@ Your AI model produces better results
 No. The optimization happens on our servers. You only need your Prompt Packer API key.
 
 **What AI model is used?**
-We use DeepSeek for optimal cost and quality. Pro and Team plans get access to advanced models.
+We use DeepSeek for optimal cost and quality.
 
 **Can I use it without paying?**
 Yes! The free plan gives you 3 optimizations per day.

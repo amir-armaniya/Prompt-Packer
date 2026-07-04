@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt Packer MCP — Turn vague prompts into production-ready code prompts</title>
+  <meta name="description" content="Type a few words, get a detailed, production-ready prompt. Prompt Packer is an MCP server that works with Claude Code, Cline, Cursor, and MiMo Code. Free to start." />
+  <meta name="keywords" content="MCP, prompt optimizer, prompt engineering, Claude Code, Cline, Cursor, MiMo Code, AI prompt, prompt packer" />
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="canonical" href="https://prompt-packer.pages.dev/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Prompt Packer MCP — Turn vague prompts into production-ready code prompts" />
+  <meta property="og:description" content="Type a few words, get a detailed, production-ready prompt. Works with Claude Code, Cline, Cursor, and MiMo Code." />
+  <meta property="og:image" content="assets/logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Prompt Packer MCP" />
+  <meta name="twitter:description" content="Type a few words, get a detailed, production-ready prompt." />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Decorative background -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow--1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow--2" aria-hidden="true"></div>
+
+  <!-- ===== NAV ===== -->
+  <header class="nav" id="nav">
+    <div class="container nav__inner">
+      <a href="#" class="nav__brand" aria-label="Prompt Packer MCP home">
+        <img src="assets/logo.png" alt="" class="nav__logo" />
+        <span class="nav__name">Prompt Packer<span class="nav__name-mcp">&nbsp;MCP</span></span>
+      </a>
+
+      <nav class="nav__links" id="navLinks">
+        <a href="#features" class="nav__link">Features</a>
+        <a href="#how" class="nav__link">How it works</a>
+        <a href="#templates" class="nav__link">Templates</a>
+        <a href="#pricing" class="nav__link">Pricing</a>
+        <a href="#faq" class="nav__link">FAQ</a>
+        <a href="https://www.npmjs.com/package/prompt-packer-mcp" class="nav__link nav__link--npm" target="_blank" rel="noopener">npm</a>
+      </nav>
+
+      <div class="nav__actions">
+        <a href="https://github.com/amir-armaniya/Prompt-Packer-public" class="btn btn--ghost btn--sm" target="_blank" rel="noopener">GitHub</a>
+        <a href="#pricing" class="btn btn--primary btn--sm">Get Started</a>
+        <button class="nav__toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== HERO ===== -->
+    <section class="hero">
+      <div class="container hero__inner">
+        <div class="hero__content">
+          <a href="https://www.producthunt.com/products/prompt-packer-mcp?launch=prompt-packer-mcp" class="badge" target="_blank" rel="noopener">
+            <span class="badge__dot"></span>
+            Now live on Product Hunt →
+          </a>
+
+          <h1 class="hero__title">
+            Type 3 words.<br />
+            Get a <span class="gradient-text">production-ready</span> prompt.
+          </h1>
+
+          <p class="hero__subtitle">
+            Prompt Packer is an MCP server that turns vague ideas like
+            <code>write a login function</code> into detailed, structured prompts —
+            with error handling, security, tests, and validation baked in.
+            Works right inside Claude Code, Cline, Cursor, and MiMo Code.
+          </p>
+
+          <div class="hero__cta">
+            <a href="#install" class="btn btn--primary btn--lg">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              Install in 30 seconds
+            </a>
+            <a href="#how" class="btn btn--ghost btn--lg">See how it works</a>
+          </div>
+
+          <div class="hero__meta">
+            <div class="hero__meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              No API key needed to start
+            </div>
+            <div class="hero__meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              3 free optimizations / day
+            </div>
+            <div class="hero__meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Open source (MIT)
+            </div>
+          </div>
+        </div>
+
+        <!-- Animated demo -->
+        <div class="demo">
+          <div class="demo__window">
+            <div class="demo__titlebar">
+              <span class="dot dot--red"></span>
+              <span class="dot dot--yellow"></span>
+              <span class="dot dot--green"></span>
+              <span class="demo__filename">prompt-packer · optimize</span>
+            </div>
+            <div class="demo__body">
+              <div class="demo__label demo__label--before">
+                <span class="demo__tag">You type</span>
+              </div>
+              <div class="demo__input" id="demoInput"><span class="cursor">▋</span></div>
+
+              <div class="demo__separator">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>
+                Prompt Packer expands it into
+              </div>
+
+              <div class="demo__label demo__label--after">
+                <span class="demo__tag demo__tag--ai">Optimized prompt</span>
+              </div>
+              <div class="demo__output" id="demoOutput"></div>
+            </div>
+          </div>
+          <div class="demo__glow" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== WORKS WITH ===== -->
+    <section class="strip">
+      <div class="container">
+        <p class="strip__label">Works natively with the tools you already use</p>
+        <div class="strip__logos">
+          <div class="strip__logo">Claude Code</div>
+          <div class="strip__logo">Cline</div>
+          <div class="strip__logo">Cursor</div>
+          <div class="strip__logo">MiMo Code</div>
+          <div class="strip__logo strip__logo--muted">+ any MCP-compatible tool</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== FEATURES ===== -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__eyebrow">Features</span>
+          <h2 class="section__title">Everything you need to prompt like a senior engineer</h2>
+          <p class="section__lead">Stop hand-writing 200-word prompts. Prompt Packer adds the structure, edge cases, and quality bar that makes AI-generated code actually ship.</p>
+        </div>
+
+        <div class="features">
+          <article class="feature">
+            <div class="feature__icon feature__icon--blue">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <h3 class="feature__title">AI-Powered Optimization</h3>
+            <p class="feature__text">Transforms one line into a detailed, structured prompt covering error handling, security, validation, and testing requirements.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature__icon feature__icon--violet">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </div>
+            <h3 class="feature__title">7 Smart Templates</h3>
+            <p class="feature__text">Auto-detect picks the right one, or choose Code, Debug, Docs, Refactor, Architecture, or General for tailored output.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature__icon feature__icon--pink">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h3 class="feature__title">Cloud Prompt Library</h3>
+            <p class="feature__text">Save, search, and reuse your best prompts. Synced across every device and every editor.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature__icon feature__icon--green">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <h3 class="feature__title">Batch Processing</h3>
+            <p class="feature__text">Optimize dozens of prompts in one call. Perfect for backlogs, refactors, and multi-file work.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature__icon feature__icon--orange">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </div>
+            <h3 class="feature__title">Works Everywhere</h3>
+            <p class="feature__text">Any MCP-compatible tool — Claude Code, Cline, Cursor, MiMo Code, and anything built on the Model Context Protocol.</p>
+          </article>
+
+          <article class="feature">
+            <div class="feature__icon feature__icon--cyan">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            </div>
+            <h3 class="feature__title">No Keys to Manage</h3>
+            <p class="feature__text">The AI runs on our servers. One Prompt Packer key is all you need — no provider accounts or API keys to juggle.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== HOW IT WORKS ===== -->
+    <section class="section section--alt" id="how">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__eyebrow">How it works</span>
+          <h2 class="section__title">From half a thought to a complete prompt</h2>
+          <p class="section__lead">Four steps. No copy-pasting into a browser tab — it all happens inside your editor.</p>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step__num">01</div>
+            <h3 class="step__title">Install once</h3>
+            <p class="step__text">A single <code>npm install -g prompt-packer-mcp</code> puts the MCP server on your machine.</p>
+          </div>
+          <div class="step">
+            <div class="step__num">02</div>
+            <h3 class="step__title">Connect your tool</h3>
+            <p class="step__text">Add one small JSON block to Claude Code, Cline, Cursor, or MiMo Code settings. Done.</p>
+          </div>
+          <div class="step">
+            <div class="step__num">03</div>
+            <h3 class="step__title">Type your idea</h3>
+            <p class="step__text">Write <code>write a login function</code>. Prompt Packer intercepts and expands it.</p>
+          </div>
+          <div class="step">
+            <div class="step__num">04</div>
+            <h3 class="step__title">Ship better code</h3>
+            <p class="step__text">Your AI now receives a senior-grade prompt — with security, tests, and edge cases baked in.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== BEFORE / AFTER ===== -->
+    <section class="section">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__eyebrow">The difference</span>
+          <h2 class="section__title">Same model. Wildly different output.</h2>
+          <p class="section__lead">The prompt is the only thing that changed. Here's what a senior-grade prompt looks like next to a vague one.</p>
+        </div>
+
+        <div class="compare">
+          <div class="compare__col compare__col--before">
+            <div class="compare__head">
+              <span class="compare__chip compare__chip--bad">Without Prompt Packer</span>
+            </div>
+            <pre class="compare__code"><code><span class="c-dim">&gt;</span> write a login function
+
+<span class="c-dim">// the model guesses. it usually:
+//  - forgets rate limiting
+//  - stores passwords in plain text
+//  - skips input validation
+//  - has no tests
+//  - ships a vulnerability</span></code></pre>
+          </div>
+
+          <div class="compare__arrow" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </div>
+
+          <div class="compare__col compare__col--after">
+            <div class="compare__head">
+              <span class="compare__chip compare__chip--good">With Prompt Packer</span>
+            </div>
+            <pre class="compare__code"><code><span class="c-key">You are a senior software architect.</span>
+Generate a production-ready login function:
+
+<span class="c-fn">•</span> Input validation &amp; sanitization
+<span class="c-fn">•</span> bcrypt password hashing
+<span class="c-fn">•</span> JWT token generation &amp; refresh
+<span class="c-fn">•</span> Rate limiting &amp; brute-force protection
+<span class="c-fn">•</span> SQL injection prevention
+<span class="c-fn">•</span> Unit + integration tests
+<span class="c-fn">•</span> Comprehensive error handling
+<span class="c-fn">•</span> Security logging &amp; audit trail</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TEMPLATES ===== -->
+    <section class="section section--alt" id="templates">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__eyebrow">Templates</span>
+          <h2 class="section__title">One for every job</h2>
+          <p class="section__lead">Seven purpose-built templates. <code>auto</code> picks the right one for you.</p>
+        </div>
+
+        <div class="templates">
+          <div class="template">
+            <div class="template__icon">⚡</div>
+            <div class="template__name">auto</div>
+            <div class="template__desc">Auto-detects the best template. The default — and usually right.</div>
+          </div>
+          <div class="template">
+            <div class="template__icon">🔨</div>
+            <div class="template__name">code</div>
+            <div class="template__desc">New features, functions, components — built to ship.</div>
+          </div>
+          <div class="template">
+            <div class="template__icon">🐞</div>
+            <div class="template__name">debug</div>
+            <div class="template__desc">Find and fix bugs with a methodical, reproducible flow.</div>
+          </div>
+          <div class="template">
+            <div class="template__icon">📖</div>
+            <div class="template__name">docs</div>
+            <div class="template__desc">Documentation, READMEs, and guides that don't lie.</div>
+          </div>
+          <div class="template">
+            <div class="template__icon">♻️</div>
+            <div class="template__name">refactor</div>
+            <div class="template__desc">Improve structure, naming, and quality — without behavior change.</div>
+          </div>
+          <div class="template">
+            <div class="template__icon">🏛️</div>
+            <div class="template__name">arch</div>
+            <div class="template__desc">System design, trade-offs, and scalability planning.</div>
+          </div>
+          <div class="template">
+            <div class="template__icon">✨</div>
+            <div class="template__name">general</div>
+            <div class="template__desc">Any other prompt enhancement you can think of.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== INSTALL ===== -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__eyebrow">Quick start</span>
+          <h2 class="section__title">Up and running in 30 seconds</h2>
+          <p class="section__lead">Install the server, drop one config block into your editor, done.</p>
+        </div>
+
+        <div class="install">
+          <div class="install__col">
+            <h3 class="install__title">1 · Install</h3>
+            <div class="codeblock">
+              <div class="codeblock__bar">
+                <span>bash</span>
+                <button class="codeblock__copy" data-copy="npm install -g prompt-packer-mcp">Copy</button>
+              </div>
+              <pre><code>npm install -g prompt-packer-mcp</code></pre>
+            </div>
+
+            <h3 class="install__title">2 · Get an API key <span class="install__optional">(optional — free tier needs no key)</span></h3>
+            <p class="install__text">The free tier (3 optimizations/day) works with no key at all. To unlock higher limits and the prompt library, message our bot to grab a paid plan:</p>
+            <a href="https://t.me/prompt_packer_subscription_bot" class="btn btn--telegram" target="_blank" rel="noopener">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+              @prompt_packer_subscription_bot
+            </a>
+          </div>
+
+          <div class="install__col">
+            <h3 class="install__title">3 · Connect your editor</h3>
+            <div class="install__tabs" role="tablist">
+              <button class="install__tab is-active" role="tab" data-tab="claude" aria-selected="true">Claude Code</button>
+              <button class="install__tab" role="tab" data-tab="cline" aria-selected="false">Cline</button>
+              <button class="install__tab" role="tab" data-tab="cursor" aria-selected="false">Cursor</button>
+              <button class="install__tab" role="tab" data-tab="mimo" aria-selected="false">MiMo</button>
+            </div>
+
+            <div class="codeblock install__config">
+              <div class="codeblock__bar">
+                <span id="configPath">~/.claude/settings.json</span>
+                <button class="codeblock__copy" data-copy-config>Copy</button>
+              </div>
+              <pre><code id="configCode"></code></pre>
+            </div>
+
+            <p class="install__hint">That's it. Start typing — Prompt Packer does the rest.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PRICING ===== -->
+    <section class="section section--alt" id="pricing">
+      <div class="container">
+        <div class="section__head">
+          <span class="section__eyebrow">Pricing</span>
+          <h2 class="section__title">Start free. Upgrade when it pays for itself.</h2>
+          <p class="section__lead">Pay once a month in USDT. Cancel anytime. Every plan includes all templates and the prompt library.</p>
+        </div>
+
+        <div class="pricing">
+          <div class="plan">
+            <div class="plan__name">Free</div>
+            <div class="plan__price"><span class="plan__amount">$0</span><span class="plan__period">/mo</span></div>
+            <div class="plan__tagline">Try it forever</div>
+            <ul class="plan__features">
+              <li>3 optimizations / day</li>
+              <li>3 saved prompts</li>
+              <li>4 basic templates</li>
+              <li>Basic optimization</li>
+            </ul>
+            <a href="https://t.me/prompt_packer_subscription_bot" class="btn btn--ghost plan__cta" target="_blank" rel="noopener">Start free</a>
+          </div>
+
+          <div class="plan">
+            <div class="plan__name">Starter</div>
+            <div class="plan__price"><span class="plan__amount">$9</span><span class="plan__period">/mo</span></div>
+            <div class="plan__tagline">For the daily driver</div>
+            <ul class="plan__features">
+              <li>150 optimizations / day</li>
+              <li>99 saved prompts</li>
+              <li>All 7 templates</li>
+              <li>Search your library</li>
+              <li>Batch processing</li>
+            </ul>
+            <a href="https://t.me/prompt_packer_subscription_bot" class="btn btn--ghost plan__cta" target="_blank" rel="noopener">Choose Starter</a>
+          </div>
+
+          <div class="plan plan--featured">
+            <div class="plan__ribbon">Most popular</div>
+            <div class="plan__name">Pro</div>
+            <div class="plan__price"><span class="plan__amount">$29</span><span class="plan__period">/mo</span></div>
+            <div class="plan__tagline">For serious builders</div>
+            <ul class="plan__features">
+              <li>500 optimizations / day</li>
+              <li>Unlimited saved prompts</li>
+              <li>Advanced prompts</li>
+              <li>Few-shot examples</li>
+              <li>Priority processing</li>
+            </ul>
+            <a href="https://t.me/prompt_packer_subscription_bot" class="btn btn--primary plan__cta" target="_blank" rel="noopener">Choose Pro</a>
+          </div>
+
+          <div class="plan">
+            <div class="plan__name">Team</div>
+            <div class="plan__price"><span class="plan__amount">$149</span><span class="plan__period">/mo</span></div>
+            <div class="plan__tagline">For squads &amp; agencies</div>
+            <ul class="plan__features">
+              <li>1,000 optimizations / day</li>
+              <li>Unlimited saved prompts</li>
+              <li>Highest quality prompts</li>
+              <li>Priority support</li>
+            </ul>
+            <a href="https://t.me/prompt_packer_subscription_bot" class="btn btn--ghost plan__cta" target="_blank" rel="noopener">Choose Team</a>
+          </div>
+        </div>
+
+        <p class="pricing__note">
+          Plans are billed monthly in USDT (TRC20). Message
+          <a href="https://t.me/prompt_packer_subscription_bot" target="_blank" rel="noopener">@prompt_packer_subscription_bot</a>
+          on Telegram to subscribe.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===== FAQ ===== -->
+    <section class="section" id="faq">
+      <div class="container container--narrow">
+        <div class="section__head">
+          <span class="section__eyebrow">FAQ</span>
+          <h2 class="section__title">Questions, answered</h2>
+        </div>
+
+        <div class="faq">
+          <details class="faq__item">
+            <summary class="faq__q">Do I need my own AI API key?</summary>
+            <div class="faq__a">No. The optimization runs on our servers — you only need a Prompt Packer API key. Nothing else to sign up for or manage.</div>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Can I use it without paying?</summary>
+            <div class="faq__a">Yes. The free plan gives you 3 optimizations per day, forever. No credit card required to sign up.</div>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Is my data safe?</summary>
+            <div class="faq__a">Optimization itself doesn't keep your input — prompts are processed and discarded. The only thing we store is what you explicitly save to your prompt library (so you can reuse it across devices), and you can delete any saved prompt at any time.</div>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Which editors does it support?</summary>
+            <div class="faq__a">Anything that speaks MCP — Claude Code, Cline, Cursor, and MiMo Code today, plus any future MCP-compatible tool.</div>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">How do payments work?</summary>
+            <div class="faq__a">Plans are paid monthly in USDT (TRC20) through our Telegram bot. Send payment, share the transaction hash, and your API key arrives instantly.</div>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Is the code open source?</summary>
+            <div class="faq__a">The MCP client is MIT-licensed open source on <a href="https://github.com/amir-armaniya/Prompt-Packer-public" target="_blank" rel="noopener">GitHub</a>. The optimization engine runs as a managed service.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CTA ===== -->
+    <section class="cta">
+      <div class="container">
+        <div class="cta__card">
+          <div class="cta__glow" aria-hidden="true"></div>
+          <h2 class="cta__title">Stop writing prompts.<br />Start writing code.</h2>
+          <p class="cta__text">Join the developers letting Prompt Packer do the prompt engineering, so they can focus on shipping.</p>
+          <div class="cta__buttons">
+            <a href="https://www.npmjs.com/package/prompt-packer-mcp" class="btn btn--primary btn--lg" target="_blank" rel="noopener">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              View on npm
+            </a>
+            <a href="https://github.com/amir-armaniya/Prompt-Packer-public" class="btn btn--ghost btn--lg" target="_blank" rel="noopener">Star on GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div class="footer__brand">
+        <a href="#" class="nav__brand">
+          <img src="assets/logo.png" alt="" class="nav__logo nav__logo--sm" />
+          <span class="nav__name">Prompt Packer<span class="nav__name-mcp">&nbsp;MCP</span></span>
+        </a>
+        <p class="footer__tagline">Turn vague prompts into production-ready code prompts.</p>
+      </div>
+
+      <div class="footer__links">
+        <div class="footer__col">
+          <h4 class="footer__head">Product</h4>
+          <a href="#features" class="footer__link">Features</a>
+          <a href="#templates" class="footer__link">Templates</a>
+          <a href="#pricing" class="footer__link">Pricing</a>
+          <a href="#install" class="footer__link">Install</a>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__head">Resources</h4>
+          <a href="https://www.npmjs.com/package/prompt-packer-mcp" class="footer__link" target="_blank" rel="noopener">npm package</a>
+          <a href="https://github.com/amir-armaniya/Prompt-Packer-public" class="footer__link" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://www.producthunt.com/products/prompt-packer-mcp?launch=prompt-packer-mcp" class="footer__link" target="_blank" rel="noopener">Product Hunt</a>
+        </div>
+        <div class="footer__col">
+          <h4 class="footer__head">Get a key</h4>
+          <a href="https://t.me/prompt_packer_subscription_bot" class="footer__link" target="_blank" rel="noopener">Telegram bot</a>
+        </div>
+      </div>
+    </div>
+    <div class="container footer__bottom">
+      <span>© <span id="year"></span> Prompt Packer MCP · Built by Amir Armaniya</span>
+      <span class="footer__license">MIT License</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

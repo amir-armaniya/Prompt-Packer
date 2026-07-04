@@ -1,0 +1,5 @@
+# Prompt Packer MCP website — Cloudflare Pages redirects
+# Docs: https://developers.cloudflare.com/pages/configuration/redirects/
+
+# No redirects needed yet. Add domain migrations or legacy paths here, e.g.:
+# /old-path  /new-path  301

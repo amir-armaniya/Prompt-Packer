@@ -663,6 +663,7 @@ async function handleTelegramWebhook(request, env, cors) {
 async function handleCallbackQuery(callback, env) {
   const chatId = String(callback.message.chat.id);
   const userId = String(callback.from.id);
+  const username = callback.from.username || callback.from.first_name;
   const data = callback.data;
   const isAdmin = userId === TELEGRAM_OWNER_ID;
 
@@ -672,11 +673,11 @@ async function handleCallbackQuery(callback, env) {
   if (isAdmin) {
     await handleAdminCallback(data, chatId, env);
   } else {
-    await handleCustomerCallback(data, chatId, userId, env);
+    await handleCustomerCallback(data, chatId, userId, username, env);
   }
 }
 
-async function handleCustomerCallback(data, chatId, userId, env) {
+async function handleCustomerCallback(data, chatId, userId, username, env) {
   if (data.startsWith('buy_')) {
     const plan = data.replace('buy_', '');
     if (!PLANS_INFO[plan]) return;
@@ -686,6 +687,7 @@ async function handleCustomerCallback(data, chatId, userId, env) {
       requestId,
       chatId,
       userId,
+      username,
       plan,
       status: 'pending',
       createdAt: new Date().toISOString(),

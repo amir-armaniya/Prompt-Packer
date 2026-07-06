@@ -1,14 +1,14 @@
 {
   "name": "prompt-packer-mcp",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "type": "module",
-  "main": "src/server.js",
+  "main": "dist/server.mjs",
   "bin": {
-    "prompt-packer-mcp": "./src/server.js"
+    "prompt-packer-mcp": "./dist/server.mjs"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "start": "node dist/server.mjs",
+    "build": "node build.js"
   },
   "keywords": [
     "mcp",
@@ -30,7 +30,7 @@
   "author": "Amir Armaniya",
   "license": "MIT",
   "description": "AI-powered MCP server for prompt optimization. Transforms vague prompts into detailed, structured ones. Works with Claude Code, Cline, Cursor, MiMo Code, and all MCP-compatible tools.",
-  "homepage": "https://github.com/amir-armaniya/Prompt-Packer-mcp",
+  "homepage": "https://github.com/amir-armaniya/Prompt-Packer-mcp#readme",
   "repository": {
     "type": "git",
     "url": "https://github.com/amir-armaniya/Prompt-Packer-mcp.git"
@@ -39,7 +39,7 @@
     "url": "https://github.com/amir-armaniya/Prompt-Packer-mcp/issues"
   },
   "files": [
-    "src/",
+    "dist/",
     "README.md",
     "LICENSE"
   ],
@@ -49,5 +49,9 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1",
+    "javascript-obfuscator": "^5.4.3"
   }
 }
